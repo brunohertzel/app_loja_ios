@@ -17,6 +17,7 @@ class CartLine {
     this.observation = '',
     this.observationSummary = '',
     this.selected = true,
+    this.optionsSaved = true,
   });
 
   final String lineId;
@@ -29,6 +30,7 @@ class CartLine {
   final String observation;
   final String observationSummary;
   bool selected;
+  final bool optionsSaved;
 
   CampaignPriceResult get pricing => calculateCampaign(product, quantityReal);
   double get subtotal => pricing.subtotal;
@@ -44,6 +46,7 @@ class CartLine {
         'observation': observation,
         'observation_summary': observationSummary,
         'selected': selected,
+        'options_saved': optionsSaved,
       };
 
   factory CartLine.fromJson(Map<String, dynamic> json) {
@@ -76,12 +79,14 @@ class CartLine {
       observation: stringValue(json['observation']),
       observationSummary: stringValue(json['observation_summary']),
       selected: boolValue(json['selected'], fallback: true),
+      optionsSaved: boolValue(json['options_saved'], fallback: ids.isNotEmpty || numberValues.isNotEmpty || !stringValue(json['line_id']).startsWith('server:')),
     );
   }
 
   Map<String, dynamic> toCheckoutJson() => {
         'product_id': int.tryParse(product.id) ?? product.id,
         'quantity_visual': quantityVisual,
+        'quantity_real': quantityReal,
         'selected_variation_ids': selectedVariationIds,
         'number_values': numberValues,
         'observation': observation,
@@ -94,6 +99,10 @@ class CartLine {
         'selected_variation_ids': selectedVariationIds,
         'number_values': numberValues,
         'observation': observation,
+        'observation_summary': observationSummary,
+        'quantity_multiplier': quantityMultiplier,
+        'selected': selected,
+        'options_saved': optionsSaved,
       };
 }
 
@@ -101,6 +110,32 @@ class CartController extends ChangeNotifier {
   static const _storageKey = 'soft_mobile_cart_v2';
   final Map<String, CartLine> _items = <String, CartLine>{};
   bool _loaded = false;
+  String? ownerId;
+  bool pendingSync = false;
+  int revision = 0;
+
+  void _changed() {
+    pendingSync = true;
+    revision++;
+    notifyListeners();
+    _persist();
+  }
+
+  Future<void> markSynced(String account, int syncedRevision) async {
+    ownerId = account;
+    if (revision == syncedRevision) pendingSync = false;
+    await _persist();
+  }
+
+  Future<void> discardLocalAccount() async {
+    _items.clear();
+    ownerId = null;
+    pendingSync = false;
+    revision++;
+    await _persist();
+    // No notify: clearing the local snapshot must never delete the server cart.
+  }
+
 
   List<CartLine> get items => _items.values.toList(growable: false);
   List<CartLine> get selectedItems =>
@@ -123,7 +158,14 @@ class CartController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_storageKey);
       if (raw != null && raw.isNotEmpty) {
-        final decoded = jsonDecode(raw);
+        final stored = jsonDecode(raw);
+        final decoded = stored is Map ? stored['items'] : stored;
+        if (stored is Map) {
+          ownerId = stored['owner']?.toString();
+          pendingSync = stored['pending'] == true;
+        } else {
+          pendingSync = decoded is List && decoded.isNotEmpty;
+        }
         if (decoded is List) {
           for (final item in decoded) {
             if (item is Map) {
@@ -148,60 +190,87 @@ class CartController extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _storageKey,
-        jsonEncode(_items.values.map((e) => e.toJson()).toList()),
+        jsonEncode({'owner': ownerId, 'pending': pendingSync, 'items': _items.values.map((e) => e.toJson()).toList()}),
       );
     } catch (_) {}
   }
 
-  Future<void> replaceFromServer(List<Map<String, dynamic>> rawItems) async {
+  String _configurationKey(CartLine line) => buildLineId(
+    product: line.product, selectedVariationIds: line.selectedVariationIds,
+    numberValues: line.numberValues, observation: line.observation);
+
+  Future<void> replaceFromServer(List<Map<String, dynamic>> rawItems,
+      {bool mergeLocal = false}) async {
     final previous = _items.values.toList(growable: false);
     final server = <String, CartLine>{};
     final usedPrevious = <String>{};
     for (final raw in rawItems) {
-      try {
-        final incoming = CartLine.fromJson(raw);
-        if (incoming.product.id.isEmpty) continue;
-
-        CartLine? existing;
-        for (final candidate in previous) {
-          if (usedPrevious.contains(candidate.lineId)) continue;
-          if (candidate.product.id == incoming.product.id &&
-              candidate.observation.trim() == incoming.observation.trim()) {
-            existing = candidate;
-            usedPrevious.add(candidate.lineId);
-            break;
-          }
-        }
-
-        // Se a linha nasceu no app, preserva variacoes/multiplicador locais.
-        // O servidor continua autoritativo para produto e quantidade.
-        final key = existing?.lineId ??
-            'server:${incoming.product.id}|${incoming.observation.trim()}';
-        server[key] = CartLine(
-          lineId: key,
-          product: incoming.product,
-          quantityVisual: existing?.quantityMultiplier != null &&
-                  existing!.quantityMultiplier! > 0
-              ? incoming.quantityReal / existing.quantityMultiplier!
-              : incoming.quantityVisual,
-          quantityReal: incoming.quantityReal,
-          quantityMultiplier: existing?.quantityMultiplier,
-          selectedVariationIds:
-              existing?.selectedVariationIds ?? incoming.selectedVariationIds,
-          numberValues: existing?.numberValues ?? incoming.numberValues,
-          observation: incoming.observation,
-          observationSummary:
-              existing?.observationSummary ?? incoming.observationSummary,
-          selected: existing?.selected ?? incoming.selected,
-        );
-      } catch (_) {}
+      final incoming = CartLine.fromJson(raw);
+      if (incoming.product.id.isEmpty) continue;
+      final signature = _configurationKey(incoming);
+      final matches = previous.where((candidate) {
+        if (usedPrevious.contains(candidate.lineId)) return false;
+        if (candidate.lineId == incoming.lineId) return true;
+        if (incoming.optionsSaved) return _configurationKey(candidate) == signature;
+        // Carrinho anterior a 1.14.11: so reaproveita uma configuracao inequivoca.
+        return candidate.product.id == incoming.product.id &&
+            (candidate.observation.trim() == incoming.observation.trim() ||
+             candidate.observationSummary.trim() == incoming.observation.trim()) &&
+            (candidate.quantityReal - incoming.quantityReal).abs() < .00051;
+      }).toList();
+      final existing = matches.length == 1 ? matches.single : null;
+      if (existing != null) usedPrevious.add(existing.lineId);
+      final source = incoming.optionsSaved ? incoming : (existing ?? incoming);
+      // Quando o visitante ja tem o mesmo item no servidor, mantem a maior
+      // quantidade para nao duplicar em login repetido/rede interrompida.
+      final real = mergeLocal && existing != null && existing.quantityReal > incoming.quantityReal
+          ? existing.quantityReal : incoming.quantityReal;
+      final mult = source.quantityMultiplier;
+      final key = existing?.lineId ?? incoming.lineId;
+      server[key] = CartLine(
+        lineId: key, product: incoming.product,
+        quantityVisual: mult != null && mult > 0 ? real / mult : real,
+        quantityReal: real, quantityMultiplier: mult,
+        selectedVariationIds: source.selectedVariationIds,
+        numberValues: source.numberValues,
+        observation: source.observation,
+        observationSummary: source.observationSummary,
+        selected: existing?.selected ?? incoming.selected,
+        optionsSaved: source.optionsSaved,
+      );
     }
-    _items
-      ..clear()
-      ..addAll(server);
+    if (mergeLocal) {
+      pendingSync = true;
+      for (final local in previous) {
+        if (!usedPrevious.contains(local.lineId)) server.putIfAbsent(local.lineId, () => local);
+      }
+    }
+    _items..clear()..addAll(server);
     _loaded = true;
     notifyListeners();
     await _persist();
+  }
+
+  bool needsReview(CartLine line) {
+    final allowed = line.product.optionBlocks.expand((b) => b.options).toList();
+    if (line.selectedVariationIds.any((id) => !allowed.any((o) => o.id == id))) return true;
+    double? currentMultiplier;
+    for (final option in allowed) {
+      if (line.selectedVariationIds.contains(option.id) && option.affectsQuantity && (option.quantityMultiplier ?? 0) > 0) currentMultiplier = option.quantityMultiplier;
+    }
+    if (currentMultiplier != null && (line.quantityVisual * currentMultiplier - line.quantityReal).abs() > .00051) return true;
+    for (final block in line.product.optionBlocks) {
+      if (!block.isRequired) continue;
+      if (block.type == 'number') {
+        if (block.options.any((o) {
+          final n = line.numberValues['${o.id}'];
+          return n == null || !n.isFinite || (o.numberMin != null && n < o.numberMin!) || (o.numberMax != null && n > o.numberMax!);
+        })) return true;
+      } else if (!block.options.any((o) => line.selectedVariationIds.contains(o.id))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   List<Map<String, dynamic>> serverPayload() =>
@@ -229,14 +298,19 @@ class CartController extends ChangeNotifier {
     required String observationSummary,
     double? quantityMultiplier,
   }) {
-    if (!product.available) return;
+    if (!product.available || product.price <= 0 || !quantityReal.isFinite || quantityReal <= 0 || calculateCampaign(product, quantityReal).subtotal < 0.005) return;
     final lineId = buildLineId(
       product: product,
       selectedVariationIds: selectedVariationIds,
       numberValues: numberValues,
       observation: observation,
     );
-    final current = _items[lineId];
+    CartLine? current = _items[lineId];
+    if (current == null) {
+      for (final line in _items.values) {
+        if (line.optionsSaved && _configurationKey(line) == lineId) { current = line; break; }
+      }
+    }
     if (current == null) {
       _items[lineId] = CartLine(
         lineId: lineId,
@@ -255,8 +329,7 @@ class CartController extends ChangeNotifier {
       current.quantityReal += quantityReal;
       current.selected = true;
     }
-    notifyListeners();
-    _persist();
+    _changed();
   }
 
   /// Atualiza uma linha existente sem incrementar sua quantidade antiga.
@@ -273,7 +346,7 @@ class CartController extends ChangeNotifier {
     double? quantityMultiplier,
   }) {
     final old = _items[originalLineId];
-    if (old == null || old.product.id != product.id || !product.available) {
+    if (old == null || old.product.id != product.id || !product.available || product.price <= 0 || !quantityReal.isFinite || quantityReal <= 0 || calculateCampaign(product, quantityReal).subtotal < 0.005) {
       return false;
     }
     final newId = buildLineId(
@@ -282,11 +355,16 @@ class CartController extends ChangeNotifier {
       numberValues: numberValues,
       observation: observation,
     );
-    final target = _items[newId];
+    CartLine? target = _items[newId];
+    if (target == null || target.lineId == originalLineId) {
+      for (final line in _items.values) {
+        if (line.lineId != originalLineId && line.optionsSaved && _configurationKey(line) == newId) { target = line; break; }
+      }
+    }
     final originalSelected = old.selected;
     // Se a nova configuracao ja existe, agrega apenas as quantidades novas,
     // sem duplicar o lançamento anterior nem descartar uma das selecoes.
-    if (target != null && newId != originalLineId) {
+    if (target != null && target.lineId != originalLineId) {
       target.quantityVisual += quantityVisual;
       target.quantityReal += quantityReal;
       target.selected = target.selected || originalSelected;
@@ -306,8 +384,7 @@ class CartController extends ChangeNotifier {
         selected: originalSelected,
       );
     }
-    notifyListeners();
-    _persist();
+    _changed();
     return true;
   }
 
@@ -329,8 +406,7 @@ class CartController extends ChangeNotifier {
         hasMultiplier: multiplier != null && multiplier > 0);
     line.quantityReal = normalized * (multiplier ?? 1);
     line.quantityVisual = normalized;
-    notifyListeners();
-    _persist();
+    _changed();
   }
 
   void increment(String lineId, double direction) {
@@ -344,22 +420,19 @@ class CartController extends ChangeNotifier {
     final line = _items[lineId];
     if (line == null) return;
     line.selected = value;
-    notifyListeners();
-    _persist();
+    _changed();
   }
 
   void toggleAll(bool value) {
     for (final line in _items.values) {
       line.selected = value;
     }
-    notifyListeners();
-    _persist();
+    _changed();
   }
 
   void remove(String lineId) {
     _items.remove(lineId);
-    notifyListeners();
-    _persist();
+    _changed();
   }
 
   Future<void> removeSelected() async {
@@ -370,13 +443,13 @@ class CartController extends ChangeNotifier {
     for (final id in selectedIds) {
       _items.remove(id);
     }
-    notifyListeners();
+    _changed();
     await _persist();
   }
 
   Future<void> clear() async {
     _items.clear();
-    notifyListeners();
+    _changed();
     await _persist();
   }
 

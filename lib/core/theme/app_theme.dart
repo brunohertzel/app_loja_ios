@@ -153,7 +153,7 @@ class AppTheme {
   }
 
   static Color _contrast(Color color) =>
-      color.computeLuminance() > .48 ? Colors.black : Colors.white;
+      color.computeLuminance() > .179 ? Colors.black : Colors.white;
 
   static Color _ensureContrast(
     Color foreground,

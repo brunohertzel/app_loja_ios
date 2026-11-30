@@ -219,6 +219,7 @@ class FeatureConfig {
     required this.push,
     required this.ads,
     required this.adsAttribution,
+    this.metaAdsActive = false,
     required this.crmMetrics,
     required this.modules,
   });
@@ -226,6 +227,8 @@ class FeatureConfig {
   final bool push;
   final bool ads;
   final bool adsAttribution;
+  final bool metaAdsActive;
+  bool get marketingEnabled => ads && adsAttribution && metaAdsActive;
   final bool crmMetrics;
   final List<MobileModuleCapability> modules;
 
@@ -247,6 +250,7 @@ class FeatureConfig {
       push: _asBool(json['push']),
       ads: _asBool(json['ads']),
       adsAttribution: _asBool(json['ads_attribution']),
+      metaAdsActive: _asBool(json['meta_ads_active']),
       crmMetrics: _asBool(json['crm_metrics']),
       modules: modules,
     );

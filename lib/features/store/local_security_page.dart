@@ -3,6 +3,8 @@ import '../../core/localization/locale_controller.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/config/platform_info.dart';
+import '../../core/analytics/mobile_meta_events.dart';
+import 'dart:async';
 import '../../core/notifications/notification_permission_service.dart';
 import '../../core/models/bootstrap_config.dart';
 import '../../core/network/api_client.dart';
@@ -39,12 +41,32 @@ class _LocalSecurityPageState extends State<LocalSecurityPage>
       _notifications = false,
       _notificationsChanging = false;
   String? _error;
+  bool _marketingConsent = false, _marketingChanging = false, _marketingReady = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    _loadMarketingConsent();
+  }
+
+  Future<void> _loadMarketingConsent() async {
+    try {
+      final consent = await MobileMetaEvents.hasConsent();
+      if (mounted) setState(() { _marketingConsent = consent; _marketingReady = true; });
+    } catch (_) { _message('Não foi possível salvar a preferência.'); }
+  }
+
+  Future<void> _setMarketingConsent(bool value) async {
+    if (_marketingChanging) return;
+    setState(() => _marketingChanging = true);
+    try {
+      final allowed = await MobileMetaEvents.setConsent(value);
+      unawaited(MobileMetaEvents.reportDecision(widget.repository.api, allowed));
+      if (mounted) setState(() => _marketingConsent = allowed);
+    } catch (_) { _message('Não foi possível salvar a preferência.'); }
+    finally { if (mounted) setState(() => _marketingChanging = false); }
   }
 
   void _message(String text) {
@@ -130,6 +152,7 @@ class _LocalSecurityPageState extends State<LocalSecurityPage>
     if (state == AppLifecycleState.resumed &&
         !_notificationsChanging &&
         !_loading) _refreshPermission();
+    if (state == AppLifecycleState.resumed) _loadMarketingConsent();
   }
 
   Future<void> _refreshPermission() async {
@@ -226,7 +249,7 @@ class _LocalSecurityPageState extends State<LocalSecurityPage>
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const LText('Configurações Locais e Segurança')),
+        appBar: AppBar(title: const LText('Configurações e Privacidade')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           Card(
               child: Padding(
@@ -302,6 +325,14 @@ class _LocalSecurityPageState extends State<LocalSecurityPage>
                     ? null
                     : () => _toggleNotifications(false),
                 child: const LText('Desativar notificações')),
+          if ((PlatformInfo.isAndroid || PlatformInfo.isIOS) && widget.bootstrap.features.marketingEnabled)
+            Card(child: SwitchListTile(
+              secondary: const Icon(Icons.campaign_outlined),
+              value: _marketingConsent,
+              onChanged: !_marketingReady || _marketingChanging ? null : _setMarketingConsent,
+              title: const LText('Compartilhar eventos de uso para anúncios'),
+              subtitle: const LText('Opcional. Permite medir visualizações, pesquisas e carrinho. Você pode desligar quando quiser.'),
+            )),
           if (widget.bootstrap.customerCareEnabled) ...[
             Card(
                 child: ListTile(

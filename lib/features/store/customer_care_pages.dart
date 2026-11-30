@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/network/api_client.dart';
 import 'store_models.dart';
+import '../../widgets/brand_logo.dart';
+import '../../core/config/generated_app_config.dart';
 import 'store_repository.dart';
 
 Future<void> openCareLink(BuildContext context, String raw) async {
@@ -165,26 +167,34 @@ class StoreContactCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LText(
-              '${contact['name'] ?? tr('Atendimento da loja')}',
-              translate: false,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Row(children: [
+              BrandLogo(logoUrl: nullableString(contact['logo_url']) ?? GeneratedAppConfig.logoUrl, size: 50),
+              const SizedBox(width: 12),
+              Expanded(child: LText(
+                '${contact['name'] ?? tr('Atendimento da loja')}',
+                translate: false,
+                style: Theme.of(context).textTheme.titleLarge,
+              )),
+            ]),
             if ('${contact['legal_name'] ?? ''}'.isNotEmpty)
               LText('${contact['legal_name']}'),
             if ('${contact['document'] ?? ''}'.isNotEmpty)
               LText('CNPJ: ${contact['document']}'),
             if (addressText.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: SelectableText(addressText),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.location_on_rounded, color: Theme.of(context).colorScheme.primary),
+                title: const LText('Endereço'),
+                subtitle: LText(addressText, translate: false),
+                trailing: const Icon(Icons.open_in_new, size: 18),
+                onTap: () => openCareLink(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': addressText}).toString()),
               ),
             if ('${contact['hours'] ?? ''}'.isNotEmpty)
               LText('Atendimento: ${contact['hours']}'),
             if (whatsappUrl.isNotEmpty)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.chat_outlined),
+                leading: Image.asset('assets/whatsapp.png', width: 32, height: 32),
                 title: const LText('Falar com a loja no WhatsApp'),
                 subtitle: whatsappNumber.isEmpty
                     ? null

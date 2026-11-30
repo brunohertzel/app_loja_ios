@@ -217,6 +217,9 @@ class ApiClient {
         return 'Confira os dados informados.';
       case 'NO_SELECTED_ITEMS':
         return 'Selecione pelo menos um item do carrinho.';
+      case 'OPTION_NO_LONGER_AVAILABLE':
+      case 'OPTION_QUANTITY_CHANGED':
+        return 'Confira a configuração deste produto.';
       case 'REQUIRED_OPTION_MISSING':
         return 'Há uma opção obrigatória do produto sem preenchimento.';
       case 'OPTION_NUMBER_BELOW_MIN':

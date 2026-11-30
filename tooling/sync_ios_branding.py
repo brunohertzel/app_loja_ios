@@ -25,8 +25,8 @@ def get_json(url: str) -> dict:
         'Accept': 'application/json',
         'User-Agent': 'SoftEcommerce-Codemagic-iOS-Branding/1.0',
         'X-Soft-Platform': 'IOS',
-        'X-Soft-App-Version': '1.6.40',
-        'X-Soft-App-Build': '198',
+        'X-Soft-App-Version': '1.6.47',
+        'X-Soft-App-Build': '207',
     })
     with urlopen(req, timeout=30) as resp:
         if resp.status != 200:
@@ -59,7 +59,7 @@ def dart_literal(value: str) -> str:
     return "'"+value.replace('\\','\\\\').replace("'","\\'").replace('$','\\$').replace('\n','\\n')+"'"
 
 
-def update_generated_app_config(app: dict) -> None:
+def update_generated_app_config(app: dict, security: dict) -> None:
     f=ROOT/'lib/core/config/generated_app_config.dart'
     source=f.read_text('utf-8')
     replacements={
@@ -70,6 +70,8 @@ def update_generated_app_config(app: dict) -> None:
         'logoUrl':str(app.get('logo_url') or ''),
         'splashUrl':str(app.get('splash_url') or ''),
         'iconIosUrl':str(app.get('icon_ios_url') or ''),
+        'googleWebClientId':str(security.get('google_web_client_id') or ''),
+        'googleIosClientId':os.environ.get('SOFT_GOOGLE_IOS_CLIENT_ID','').strip(),
     }
     for key, val in replacements.items():
         pattern=rf"(static const String {key}\s*=\s*)(?:'(?:\\.|[^'\\])*'|\"(?:\\.|[^\"\\])*\")\s*;"
@@ -116,7 +118,14 @@ def main() -> None:
             target_asset.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(dest,target_asset/name)
         print(f'Branding iOS: {name} - {dest.stat().st_size} bytes')
-    update_generated_app_config(app)
+    ios_id=os.environ.get('SOFT_GOOGLE_IOS_CLIENT_ID','').strip()
+    web_id=str((data.get('security') or {}).get('google_web_client_id') or '').strip()
+    for name,value in [('SOFT_GOOGLE_IOS_CLIENT_ID',ios_id),('Google Web Client ID',web_id)]:
+        if value and not re.fullmatch(r'[A-Za-z0-9-]+\.apps\.googleusercontent\.com',value):
+            raise SystemExit('OAuth Client ID invalido: '+name)
+    if ios_id and not web_id:
+        raise SystemExit('Google Web Client ID nao configurado no modulo Mobile')
+    update_generated_app_config(app, data.get('security') or {})
     snapshot={k:app.get(k) for k in ('name','primary_color','secondary_color','logo_url','splash_url','icon_ios_url','theme_default')}
     (cached/'branding_snapshot.json').write_text(json.dumps(snapshot,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print('Branding sincronizado: '+str(app['name'])+' '+str(app['primary_color'])+' / '+str(app['secondary_color']))

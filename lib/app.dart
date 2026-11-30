@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'core/media/soft_image_cache.dart';
+import 'core/analytics/mobile_meta_events.dart';
 import 'core/localization/localized_widgets.dart';
 import 'core/localization/locale_controller.dart';
 import 'core/config/platform_info.dart';
@@ -31,6 +33,7 @@ enum _AppState {
   loading,
   authentication,
   legal,
+  marketingChoice,
   store,
   blocked,
   updateRequired,
@@ -72,22 +75,24 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
       final bootstrapJson = await _api.bootstrap();
       final bootstrap = AppBootstrap.fromJson(bootstrapJson);
       _bootstrap = bootstrap;
+      MobileMetaEvents.configure(
+        mobileAds: (PlatformInfo.isAndroid || PlatformInfo.isIOS) && bootstrap.features.marketingEnabled,
+        attribution: bootstrap.features.adsAttribution,
+      );
       await AppThemeModeController.instance.load(
-        localDefault: bootstrap.app.themeDefault,
+        localDefault: GeneratedAppConfig.themeDefault,
       );
 
-      // O splash/branding vem do modulo Mobile. iOS e Android exibem o
-      // splash nativo antes do Flutter; depois usamos a imagem atual
-      // recebida da API (splash -> logo -> icone da plataforma).
+      // O splash/branding vem do modulo Mobile. O Android mostra um splash
+      // nativo antes do Flutter; assim que o bootstrap chega, exibimos a
+      // imagem configurada no modulo (splash -> logo -> icone Android).
       if (mounted) setState(() {});
       final startupImage = _firstNonEmpty([
-        bootstrap.app.splashUrl ?? '',
-        bootstrap.app.logoUrl ?? '',
-        PlatformInfo.isIOS
-            ? (bootstrap.app.iconIosUrl ?? '')
-            : (bootstrap.app.iconAndroidUrl ?? ''),
         GeneratedAppConfig.splashUrl,
         GeneratedAppConfig.logoUrl,
+        PlatformInfo.isIOS
+            ? GeneratedAppConfig.iconIosUrl
+            : GeneratedAppConfig.iconAndroidUrl,
       ]);
       if (startupImage != null && startupImage.isNotEmpty && mounted) {
         try {
@@ -160,6 +165,15 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
         return;
       }
     }
+    if (MobileMetaEvents.featureEnabled && !await MobileMetaEvents.hasDecision()) {
+      if (mounted) setState(() => _state = _AppState.marketingChoice);
+      return;
+    }
+    await _enterStore();
+  }
+
+  Future<void> _enterStore() async {
+    if (!mounted) return;
     setState(() => _state = _AppState.store);
     await _auth.event('app_open', <String, dynamic>{
       'package': _device.packageName,
@@ -169,12 +183,8 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
   @override
   Widget build(BuildContext context) {
     final bootstrap = _bootstrap;
-    // Identidade visual vem do bootstrap do cliente e atualiza ao iniciar.
-    // As constantes locais sao apenas fallback enquanto a API carrega.
-    final primary =
-        bootstrap?.app.primaryColor ?? GeneratedAppConfig.primaryColor;
-    final secondary =
-        bootstrap?.app.secondaryColor ?? GeneratedAppConfig.secondaryColor;
+    const primary = GeneratedAppConfig.primaryColor;
+    const secondary = GeneratedAppConfig.secondaryColor;
 
     return ValueListenableBuilder<Locale>(
       valueListenable: AppLocaleController.instance,
@@ -182,7 +192,7 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
         valueListenable: AppThemeModeController.instance,
         builder: (context, themeMode, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
-          title: bootstrap?.app.name ?? GeneratedAppConfig.appName,
+          title: GeneratedAppConfig.appName,
           theme: AppTheme.lightFromHex(primary, secondary),
           darkTheme: AppTheme.darkFromHex(primary, secondary),
           themeMode: themeMode,
@@ -210,6 +220,14 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
                 repository: StoreRepository(_api, auth: _auth),
                 requireAcceptance: true,
                 onAccepted: _authenticated,
+              ),
+            _AppState.marketingChoice => _MarketingChoicePage(
+                onChoice: (accepted) async {
+                  final allowed = await MobileMetaEvents.setConsent(accepted);
+                  // Report the choice without delaying entry for a network failure.
+                  unawaited(MobileMetaEvents.reportDecision(_api, allowed));
+                  await _enterStore();
+                },
               ),
             _AppState.store => bootstrap == null
                 ? _LoadingPage(bootstrap: bootstrap)
@@ -370,4 +388,53 @@ class _MessagePage extends StatelessWidget {
           ),
         ),
       );
+}
+
+
+class _MarketingChoicePage extends StatefulWidget {
+  const _MarketingChoicePage({required this.onChoice});
+  final Future<void> Function(bool) onChoice;
+  @override
+  State<_MarketingChoicePage> createState() => _MarketingChoicePageState();
+}
+class _MarketingChoicePageState extends State<_MarketingChoicePage> {
+  bool _busy = false;
+  Future<void> _choose(bool accepted) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try { await widget.onChoice(accepted); }
+    catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: LText('Não foi possível salvar a preferência. Tente novamente.')));
+      }
+    }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Icon(Icons.privacy_tip_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 20),
+          Text(tr('Privacidade e experiência de compra'), textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 16),
+          const LText('Os dados essenciais são utilizados para login, segurança, carrinho e pedidos. Você pode utilizar a loja independentemente da sua escolha sobre publicidade.'),
+          const SizedBox(height: 12),
+          const LText('Com sua autorização, compartilharemos com a Meta informações do dispositivo, endereço IP e eventos de visualização de produtos, pesquisas e carrinho para medir campanhas publicitárias. Se a loja habilitar a correspondência avançada, também poderão ser enviados identificadores de cadastro protegidos por hash.'),
+          const SizedBox(height: 12),
+          const LText('A autorização é opcional e pode ser alterada a qualquer momento em Minha Conta.'),
+          const SizedBox(height: 24),
+          OutlinedButton(onPressed: _busy ? null : () => _choose(true),
+            child: const LText('Aceitar e continuar')),
+          const SizedBox(height: 12),
+          OutlinedButton(onPressed: _busy ? null : () => _choose(false),
+            child: const LText('Continuar somente com dados essenciais')),
+        ]),
+      ),
+    ))),
+  );
 }

@@ -42,6 +42,9 @@ class _RegisterPageState extends State<RegisterPage> {
   final _addressForm = GlobalKey<AddressFormState>();
   final _fantasy = TextEditingController();
   final _stateRegistration = TextEditingController();
+  DateTime? _birthDate;
+  String _birthIso(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
   String _accountType = 'CPF';
   bool _accept = false;
   List<Map<String, dynamic>>? _legalDocuments;
@@ -91,6 +94,17 @@ class _RegisterPageState extends State<RegisterPage> {
         return;
       }
     }
+    if (_birthDate == null) {
+      setState(() => _error = 'Informe sua data de nascimento (18 anos ou mais).');
+      return;
+    }
+    final today = DateTime.now();
+    final minimumBirth = DateTime(today.year - 18, today.month, today.day);
+    if (_birthDate!.isAfter(minimumBirth) ||
+        _birthDate!.isBefore(DateTime(today.year - 120, today.month, today.day))) {
+      setState(() => _error = 'Cadastro permitido somente para maiores de 18 anos.');
+      return;
+    }
     if (!_accept) {
       setState(
         () => _error =
@@ -118,6 +132,7 @@ class _RegisterPageState extends State<RegisterPage> {
             'phone': _phone.text.trim(),
             'fantasy_name': _fantasy.text.trim(),
             'state_registration': _stateRegistration.text.trim(),
+            'birth_date': _birthIso(_birthDate!),
             ...address,
           },
         );
@@ -127,6 +142,7 @@ class _RegisterPageState extends State<RegisterPage> {
           document: doc,
           email: _email.text.trim(),
           phone: _phone.text.trim(),
+          birthDate: _birthIso(_birthDate!),
           password: _password.text,
           rememberMe: true,
           address: address,
@@ -218,6 +234,27 @@ class _RegisterPageState extends State<RegisterPage> {
             'Celular',
             Icons.phone_outlined,
             keyboard: TextInputType.phone,
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: LText(_birthDate == null
+                ? (_accountType == 'CNPJ'
+                    ? 'Nascimento do responsável (18+)'
+                    : 'Data de nascimento (18+)')
+                : '${_birthDate!.day.toString().padLeft(2, '0')}/${_birthDate!.month.toString().padLeft(2, '0')}/${_birthDate!.year}'),
+            onPressed: _loading ? null : () async {
+              final now = DateTime.now();
+              final minBirth = DateTime(now.year - 18, now.month, now.day);
+              final selected = await showDatePicker(
+                context: context,
+                initialDate: _birthDate ?? minBirth,
+                firstDate: DateTime(now.year - 120, now.month, now.day),
+                lastDate: minBirth,
+                helpText: 'Informe sua data de nascimento',
+              );
+              if (selected != null && mounted) setState(() => _birthDate = selected);
+            },
           ),
           if (_accountType == 'CNPJ') ...[
             _field(_fantasy, 'Nome fantasia (opcional)', Icons.store_outlined),

@@ -5,6 +5,7 @@ Usage: python3 tooling/prepare_ios.py
 """
 from pathlib import Path
 import plistlib
+import os
 import json
 import subprocess
 import re
@@ -44,10 +45,47 @@ info['NSCameraUsageDescription']='A câmera é usada para ler códigos de barras
 info['NSPhotoLibraryUsageDescription']='Permite escolher uma foto de perfil na biblioteca do iPhone.'
 info['NSFaceIDUsageDescription']='O Face ID pode proteger seu acesso à conta da loja.'
 info['CFBundleLocalizations']=['pt-BR','en','es']
+info['NSUserTrackingUsageDescription']='Se você permitir, compartilharemos eventos de navegação e compra com a Meta para medir campanhas publicitárias. Você pode continuar usando a loja sem autorizar.'
+ios_client_id=os.environ.get('SOFT_GOOGLE_IOS_CLIENT_ID','').strip()
+if ios_client_id:
+    if not re.fullmatch(r'[A-Za-z0-9-]+\.apps\.googleusercontent\.com',ios_client_id):
+        raise SystemExit('SOFT_GOOGLE_IOS_CLIENT_ID invalido')
+    info['GIDClientID']=ios_client_id
+    scheme='.'.join(reversed(ios_client_id.split('.')))
+    types=info.setdefault('CFBundleURLTypes',[])
+    if not any(scheme in x.get('CFBundleURLSchemes',[]) for x in types):
+        types.append({'CFBundleTypeRole':'Editor','CFBundleURLSchemes':[scheme]})
 # Reuse secure HTTPS URL; don't weaken iOS App Transport Security.
 with plist_file.open('wb') as f: plistlib.dump(info,f,sort_keys=False)
 
 podfile=IOS/'Podfile'
+if not podfile.is_file():
+    # New Flutter templates can defer CocoaPods setup until the first build.
+    # Set deployment target before that first build to avoid mobile_scanner errors.
+    podfile.write_text("""platform :ios, '15.5'
+ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+project 'Runner', {'Debug' => :debug, 'Profile' => :release, 'Release' => :release}
+def flutter_root
+  generated = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
+  raise \"Missing #{generated}. Run flutter pub get first.\" unless File.exist?(generated)
+  File.foreach(generated) do |line|
+    matches = line.match(/FLUTTER_ROOT=(.*)/)
+    return matches[1].strip if matches
+  end
+  raise 'FLUTTER_ROOT not found in Generated.xcconfig'
+end
+require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+flutter_ios_podfile_setup
+target 'Runner' do
+  use_frameworks!
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+end
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    flutter_additional_ios_build_settings(target)
+  end
+end
+""",encoding='utf-8')
 if podfile.is_file():
     s=podfile.read_text(encoding='utf-8')
     # Flutter's generated Podfile may declare platform with comment.

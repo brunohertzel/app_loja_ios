@@ -391,13 +391,18 @@ class StoreProduct {
       (offerSkin ?? '').toLowerCase().trim() == 'club';
 
   double get basePrice => oldPrice != null && oldPrice! > 0 ? oldPrice! : price;
-  bool get hasOffer => oldPrice != null && oldPrice! > price;
+  bool get hasOffer => price.isFinite && price > 0 && oldPrice != null && oldPrice! > price;
   bool get needsConfiguration => optionBlocks.isNotEmpty;
 
   factory StoreProduct.fromJson(Map<String, dynamic> json) {
+    final rawPrice = _d(json['price'] ?? json['preco'] ?? json['preco_venda']);
+    final rawOld = _nullableDouble(json['old_price'] ?? json['preco_de'] ?? json['preco_normal']);
+    final hidden = _b(json['price_hidden'], false);
+    final safePrice = hidden ? 0.0 : (rawPrice.isFinite && rawPrice > 0 ? rawPrice : ((rawOld != null && rawOld.isFinite && rawOld > 0) ? rawOld : 0.0));
     final unit = _nullable(
       json['unit'] ?? json['unidade'] ?? json['unidade_codigo'],
     );
+    final rawFraction = _nullableDouble(_map(json['price_display'])['fraction_price'] ?? json['fraction_price']);
     final qMap = _map(json['quantity_rules']);
     final camp = _map(json['campaign']);
     final galleries = <String>[];
@@ -417,10 +422,8 @@ class StoreProduct {
             json['descricao'],
         'Produto',
       ),
-      price: _d(json['price'] ?? json['preco'] ?? json['preco_venda']),
-      oldPrice: _nullableDouble(
-        json['old_price'] ?? json['preco_de'] ?? json['preco_normal'],
-      ),
+      price: safePrice,
+      oldPrice: !hidden && rawOld != null && rawOld.isFinite && safePrice > 0 && rawOld > safePrice ? rawOld : null,
       imageUrl: _nullable(
         json['image_url'] ??
             json['imagem_url'] ??
@@ -457,17 +460,12 @@ class StoreProduct {
         _map(json['price_display'])['mode'] ?? json['price_display_mode'],
         'PRECO_CHEIO',
       ).toUpperCase(),
-      fractionPrice: _nullableDouble(
-        _map(json['price_display'])['fraction_price'] ?? json['fraction_price'],
-      ),
+      fractionPrice: !hidden && safePrice > 0 && rawFraction != null && rawFraction.isFinite && rawFraction > 0 && rawFraction <= safePrice ? rawFraction : null,
       fractionLabel: _nullable(
         _map(json['price_display'])['fraction_label'] ?? json['fraction_label'],
       ),
       videoUrl: _nullable(json['video_url']),
-      available: _b(
-        json['available'] ?? json['disponivel'] ?? json['ativo'],
-        true,
-      ),
+      available: !hidden && safePrice > 0 && _b(json['available'] ?? json['disponivel'] ?? json['ativo'], true),
       favorite: _b(json['favorite'] ?? json['favorito'], false),
       step: _d(json['step'] ?? json['incremento'] ?? 1, fallback: 1),
       gallery: galleries,
@@ -547,7 +545,7 @@ CampaignPriceResult calculateCampaign(
 ) {
   final base = product.basePrice;
   final campaign = product.campaign;
-  if (campaign == null || realQuantity <= 0 || base <= 0) {
+  if (campaign == null || !realQuantity.isFinite || realQuantity <= 0 || !base.isFinite || base <= 0) {
     return CampaignPriceResult(
       subtotal: base * realQuantity,
       effectiveUnitPrice: base,
@@ -555,7 +553,7 @@ CampaignPriceResult calculateCampaign(
     );
   }
   final type = campaign.type.toUpperCase();
-  if (type == 'SIMPLES' &&
+  if ((type == 'SIMPLES' || type == 'KIT') &&
       campaign.offerPrice > 0 &&
       campaign.offerPrice < base) {
     return CampaignPriceResult(
@@ -565,7 +563,7 @@ CampaignPriceResult calculateCampaign(
       message: 'Oferta aplicada.',
     );
   }
-  if (type == 'QTDE_MINIMA') {
+  if (type == 'QTDE_MINIMA' && campaign.minimumQuantity > 0 && campaign.offerPrice > 0 && campaign.offerPrice < base) {
     if (realQuantity >= campaign.minimumQuantity &&
         campaign.offerPrice > 0 &&
         campaign.offerPrice < base) {
@@ -587,9 +585,9 @@ CampaignPriceResult calculateCampaign(
           'Faltam ${formatQuantity(missing, 3)} ${product.unit ?? ''} para ativar a promoção.',
     );
   }
-  if (type == 'LEVE_X_PAGUE_Y' && campaign.minimumQuantity > 0) {
-    final blocks = (realQuantity / campaign.minimumQuantity).floor();
-    final rest = realQuantity - (blocks * campaign.minimumQuantity);
+  if ((type == 'LEVE_X_PAGUE_Y' || type == 'KIT_LEVE_X') && campaign.minimumQuantity > 0 && campaign.paidQuantity > 0 && campaign.paidQuantity < campaign.minimumQuantity) {
+    final blocks = (realQuantity / campaign.minimumQuantity + 1e-9).floor();
+    final rest = (realQuantity - (blocks * campaign.minimumQuantity)).clamp(0.0, double.infinity).toDouble();
     final subtotal = (blocks * campaign.paidQuantity * base) + (rest * base);
     return CampaignPriceResult(
       subtotal: subtotal,

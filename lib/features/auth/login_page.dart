@@ -188,7 +188,8 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> _loginGoogle() async {
     final cfg = widget.bootstrap.security;
     if (!cfg.googleLoginEnabled ||
-        GeneratedAppConfig.googleWebClientId.trim().isEmpty) {
+        GeneratedAppConfig.googleWebClientId.trim().isEmpty ||
+        (PlatformInfo.isIOS && GeneratedAppConfig.googleIosClientId.trim().isEmpty)) {
       setState(
         () => _error =
             'Login com Google ainda não foi configurado no módulo Mobile.',
@@ -203,6 +204,7 @@ class _LoginPageState extends State<LoginPage> {
       final google = GoogleSignIn(
         scopes: const ['email', 'profile'],
         serverClientId: GeneratedAppConfig.googleWebClientId,
+        clientId: PlatformInfo.isIOS ? GeneratedAppConfig.googleIosClientId : null,
       );
       final account = await google.signIn();
       if (account == null) return;
@@ -308,11 +310,9 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final branding = widget.bootstrap.app;
-    final logo = (branding.logoUrl?.trim().isNotEmpty ?? false)
-        ? branding.logoUrl
-        : ((PlatformInfo.isIOS ? branding.iconIosUrl : branding.iconAndroidUrl)
-            ?? GeneratedAppConfig.logoUrl);
+    final logo = GeneratedAppConfig.logoUrl.trim().isEmpty
+        ? null
+        : GeneratedAppConfig.logoUrl.trim();
 
     return Scaffold(
       body: SafeArea(
@@ -330,7 +330,7 @@ class _LoginPageState extends State<LoginPage> {
                       Center(child: BrandLogo(logoUrl: logo)),
                       const SizedBox(height: 14),
                       LText(
-                        branding.name,
+                        GeneratedAppConfig.appName,
                         textAlign: TextAlign.center,
                         style: Theme.of(context)
                             .textTheme
@@ -446,7 +446,9 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                       ],
-                      if (widget.bootstrap.security.googleLoginEnabled) ...[
+                      if (widget.bootstrap.security.googleLoginEnabled &&
+                          GeneratedAppConfig.googleWebClientId.isNotEmpty &&
+                          (!PlatformInfo.isIOS || GeneratedAppConfig.googleIosClientId.isNotEmpty)) ...[
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: _loading ? null : _loginGoogle,

@@ -41,6 +41,7 @@ class AuthRepository {
     required String document,
     required String email,
     required String phone,
+    required String birthDate,
     required String password,
     required bool rememberMe,
     required Map<String, dynamic> address,
@@ -55,6 +56,7 @@ class AuthRepository {
           'document': document,
           'email': email,
           'phone': phone,
+          'birth_date': birthDate,
           'password': password,
           'remember_me': rememberMe,
           'device_id': device.deviceId,
@@ -110,6 +112,7 @@ class AuthRepository {
     required bool rememberMe,
   }) async {
     final customer = _map(json['customer']);
+    await store.bindMarketingAccount(customer['id']?.toString());
     await store.saveSession(
       accessToken: json['access_token']?.toString() ?? '',
       refreshToken: json['refresh_token']?.toString() ?? '',

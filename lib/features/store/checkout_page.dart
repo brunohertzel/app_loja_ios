@@ -15,6 +15,7 @@ import '../cart/cart_controller.dart';
 import 'store_models.dart';
 import 'address_edit_page.dart';
 import 'store_repository.dart';
+import 'product_detail_page.dart';
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({
@@ -137,6 +138,21 @@ class _CheckoutPageState extends State<CheckoutPage> {
       if (e.isUnauthorized && allowReauth && widget.reauthenticate != null) {
         final ok = await widget.reauthenticate!();
         if (ok && mounted) {
+          await _prepare(allowReauth: false);
+          return;
+        }
+      }
+      final rawIndex = e.payload?['line_index'];
+      final index = int.tryParse('$rawIndex');
+      if (mounted && index != null && index >= 0 && index < widget.cart.selectedItems.length &&
+          const {'REQUIRED_OPTION_MISSING','OPTION_NUMBER_BELOW_MIN','OPTION_NUMBER_ABOVE_MAX','OPTION_NO_LONGER_AVAILABLE','OPTION_QUANTITY_CHANGED'}.contains(e.code)) {
+        final line = widget.cart.selectedItems[index];
+        final revision = widget.cart.revision;
+        _error = e.message;
+        setState(() => _loading = false);
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailPage(
+          product: line.product, repository: widget.repository, cart: widget.cart, editingLine: line)));
+        if (mounted && widget.cart.revision != revision) {
           await _prepare(allowReauth: false);
           return;
         }
@@ -387,6 +403,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
       throw const ApiException(
         'Google Pay ainda não está configurado para este HUB.',
         code: 'GOOGLE_PAY_CONFIG_MISSING',
+      );
+    }
+    // Google Pay e carteira, nao adquirente: exige tokenizacao por PSP homologado.
+    // NUNCA aceitar tokenizacao DIRECT apenas por ter Merchant ID cadastrado.
+    final data = mapValue(configJson['data']);
+    final methods = listValue(data['allowedPaymentMethods']);
+    final gatewayReady = methods.any((method) {
+      final specification = mapValue(mapValue(method)['tokenizationSpecification']);
+      final parameters = mapValue(specification['parameters']);
+      return stringValue(specification['type']).toUpperCase() == 'PAYMENT_GATEWAY' &&
+          stringValue(parameters['gateway']).trim().isNotEmpty;
+    });
+    if (!gatewayReady || stringValue(payment['hub']).trim().isEmpty) {
+      throw const ApiException(
+        'Este gateway ainda não está homologado para Google Pay no aplicativo.',
+        code: 'GOOGLE_PAY_GATEWAY_UNAVAILABLE',
       );
     }
     final configuration = PaymentConfiguration.fromJsonString(

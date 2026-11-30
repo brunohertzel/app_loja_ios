@@ -29,7 +29,6 @@ import 'about_app_page.dart';
 import 'local_security_page.dart';
 import 'barcode_scanner_page.dart';
 import 'checkout_page.dart';
-import 'store_bottom_navigation.dart';
 import 'product_detail_page.dart';
 import 'store_models.dart';
 import 'store_repository.dart';
@@ -65,24 +64,26 @@ class _StoreShellState extends State<StoreShell> {
       GlobalKey<_AccountPageState>();
   final GlobalKey<_OffersPageState> _offersKey = GlobalKey<_OffersPageState>();
   final GlobalKey<_StoreHomePageState> _homeKey = GlobalKey<_StoreHomePageState>();
-  int _favoritesRevision = 0;
   int _index = 2;
   final Set<int> _visitedTabs = {2};
   Timer? _cartSyncDebounce;
   bool _cartInitializing = true;
   bool _applyingServerCart = false;
+  bool _cartWasGuest = false;
+  Future<void> _cartOperation = Future<void>.value();
+  late final Future<void> _cartInitialization;
   StoreSponsoredCampaign? _selectedSponsoredCampaign;
 
   @override
   void initState() {
     super.initState();
     _index = 2;
-    MobileMetaEvents.configure(mobileAds: widget.bootstrap.features.ads,
+    MobileMetaEvents.configure(mobileAds: (PlatformInfo.isAndroid || PlatformInfo.isIOS) && widget.bootstrap.features.marketingEnabled,
         attribution: widget.bootstrap.features.adsAttribution);
     _repository = StoreRepository(widget.api, auth: widget.auth);
     _cart = CartController();
     _cart.addListener(_onCartChanged);
-    unawaited(_initializeCart());
+    _cartInitialization = _initializeCart();
     unawaited(_loadAccountPhoto());
   }
 
@@ -111,44 +112,68 @@ class _StoreShellState extends State<StoreShell> {
   Future<void> _initializeCart() async {
     _cartInitializing = true;
     await _cart.load();
-    try {
-      final server = await _repository.serverCart();
-      if (server.isNotEmpty) {
-        _applyingServerCart = true;
-        await _cart.replaceFromServer(server);
-      } else if (_cart.items.isNotEmpty) {
-        await _repository.syncServerCart(_cart.serverPayload());
-      }
-    } catch (_) {
-      // Sem rede, o carrinho local continua utilizável.
-    } finally {
-      _applyingServerCart = false;
-      _cartInitializing = false;
-    }
+    try { await _performCartSync(refresh: true); }
+    finally { _cartInitializing = false; }
   }
 
   Future<void> _refreshCartFromServer() async {
-    if (_cartInitializing) return;
+    await _cartInitialization;
+    _cartSyncDebounce?.cancel();
+    await _syncCart(refresh: true);
+  }
+
+  Future<void> _syncCart({bool refresh = false}) {
+    _cartOperation = _cartOperation.then((_) async {
+      if (mounted) await _performCartSync(refresh: refresh);
+    });
+    return _cartOperation;
+  }
+
+  Future<void> _performCartSync({required bool refresh}) async {
     try {
-      final server = await _repository.serverCart();
-      _applyingServerCart = true;
-      await _cart.replaceFromServer(server);
+      if (!await widget.auth.ensureAuthenticated()) { _cartWasGuest = true; return; }
+      final prefs = await SharedPreferences.getInstance();
+      var account = prefs.getString('soft_mobile_marketing_account_v2');
+      account ??= (await _repository.accountProfile())['id']?.toString();
+      if (account == null || account.isEmpty || !mounted) return;
+      if (_cart.ownerId != null && _cart.ownerId != account) {
+        // O carrinho de outra conta nunca migra para esta conta.
+        await _cart.discardLocalAccount();
+      }
+      final needsMerge = _cart.ownerId == null;
+      _cartWasGuest = false;
+      if (needsMerge || (refresh && !_cart.pendingSync)) {
+        final revision = _cart.revision;
+        final server = await _repository.serverCart();
+        if (!mounted) return;
+        if (_cart.revision == revision) {
+          _applyingServerCart = true;
+          await _cart.replaceFromServer(server, mergeLocal: needsMerge && _cart.items.isNotEmpty);
+          _applyingServerCart = false;
+        } else if (needsMerge) {
+          _applyingServerCart = true;
+          await _cart.replaceFromServer(server, mergeLocal: true);
+          _applyingServerCart = false;
+        }
+      }
+      final revision = _cart.revision;
+      if (_cart.pendingSync) await _repository.syncServerCart(_cart.serverPayload());
+      await _cart.markSynced(account, revision);
     } catch (_) {
-    } finally {
-      _applyingServerCart = false;
-    }
+      // Snapshot local permanece salvo para nova tentativa; nao substitui por resposta vazia.
+    } finally { _applyingServerCart = false; }
+  }
+
+  Future<void> _cartAfterLogin() async {
+    _cartSyncDebounce?.cancel();
+    await _cartInitialization;
+    await _syncCart(refresh: true);
   }
 
   void _onCartChanged() {
     if (_cartInitializing || _applyingServerCart) return;
     _cartSyncDebounce?.cancel();
-    _cartSyncDebounce = Timer(const Duration(milliseconds: 550), () async {
-      try {
-        await _repository.syncServerCart(_cart.serverPayload());
-      } catch (_) {
-        // O snapshot local continua salvo e será sincronizado na próxima ação.
-      }
-    });
+    _cartSyncDebounce = Timer(const Duration(milliseconds: 550), () => _syncCart());
   }
 
   Future<void> _openOrders() async {
@@ -179,6 +204,8 @@ class _StoreShellState extends State<StoreShell> {
       }
     }
     if (!mounted || !logged) return;
+    if (_cartWasGuest) await _cartAfterLogin();
+    if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => OrdersPage(repository: _repository, cart: _cart),
     ));
@@ -211,11 +238,13 @@ class _StoreShellState extends State<StoreShell> {
       }
     }
     if (!mounted || !logged) return;
-    setState(() {
-      _favoritesRevision++;
-      _index = 3;
-      _visitedTabs.add(3);
-    });
+    if (_cartWasGuest) await _cartAfterLogin();
+    if (!mounted) return;
+    // Favoritos abre como pagina dedicada: nao ocupa aba no rodape.
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => FavoritesPage(repository: _repository, cart: _cart),
+    ));
+    if (mounted) _homeKey.currentState?.refreshFavorites();
   }
 
   @override
@@ -255,8 +284,8 @@ class _StoreShellState extends State<StoreShell> {
         onOpenOrders: () => unawaited(_openOrders()),
         onOpenFavorites: () => unawaited(_openFavoritesTab()),
         onOpenCart: () => setState(() {
-          _index = 4;
-          _visitedTabs.add(4);
+          _index = 3;
+          _visitedTabs.add(3);
         }),
         onOpenSponsoredCampaign: (campaign) {
           setState(() {
@@ -266,11 +295,6 @@ class _StoreShellState extends State<StoreShell> {
           });
         },
       ),
-      FavoritesPage(
-        key: ValueKey('favorites-$_favoritesRevision'),
-        repository: _repository,
-        cart: _cart,
-      ),
       CartPage(
         cart: _cart,
         store: widget.store,
@@ -278,6 +302,7 @@ class _StoreShellState extends State<StoreShell> {
         api: widget.api,
         biometrics: widget.biometrics,
         bootstrap: widget.bootstrap,
+        onAuthenticated: _cartAfterLogin,
       ),
       AccountPage(
         key: _accountKey,
@@ -290,6 +315,7 @@ class _StoreShellState extends State<StoreShell> {
         cart: _cart,
         onLoggedOut: widget.onLoggedOut,
         onProfilePhotoChanged: _setAccountPhoto,
+        onAuthenticated: _cartAfterLogin,
       ),
     ];
 
@@ -318,16 +344,20 @@ class _StoreShellState extends State<StoreShell> {
               ),
           ],
         ),
-        bottomNavigationBar: StoreBottomNavigation(
+        bottomNavigationBar: Theme(
+          data: Theme.of(context).copyWith(navigationBarTheme:
+            Theme.of(context).navigationBarTheme.copyWith(labelTextStyle:
+              WidgetStatePropertyAll(TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontSize: (MediaQuery.sizeOf(context).width / 43).clamp(8.0, 11.0).toDouble(),
+                fontWeight: FontWeight.w600)))),
+          child: NavigationBar(
+          // Nome completo, com fonte adaptada à largura disponível.
+          labelBehavior: MediaQuery.sizeOf(context).width < 320
+              ? NavigationDestinationLabelBehavior.onlyShowSelected
+              : NavigationDestinationLabelBehavior.alwaysShow,
           selectedIndex: _index,
-          cartCount: _cart.itemCount,
-          accountIcon: _accountNavigationIcon(Icons.person_outline),
-          selectedAccountIcon: _accountNavigationIcon(Icons.person),
           onDestinationSelected: (value) {
-            if (value == 3) {
-              unawaited(_openFavoritesTab());
-              return;
-            }
             setState(() {
               // Tocar diretamente na aba Ofertas volta para "Todas".
               if (value == 0) _selectedSponsoredCampaign = null;
@@ -336,12 +366,47 @@ class _StoreShellState extends State<StoreShell> {
             });
             if (value == 0) _offersKey.currentState?.showAllOffers();
             if (value == 2) _homeKey.currentState?.refreshFavorites();
-            if (value == 4) unawaited(_refreshCartFromServer());
-            if (value == 5) {
+            if (value == 3) unawaited(_refreshCartFromServer());
+            if (value == 4) {
               _accountKey.currentState?.refreshSession();
             }
           },
-        ),
+          destinations: [
+            const LNavigationDestination(
+              icon: Icon(Icons.local_offer_outlined),
+              selectedIcon: Icon(Icons.local_offer),
+              label: 'Ofertas',
+            ),
+            const LNavigationDestination(
+              icon: Icon(Icons.grid_view_outlined),
+              selectedIcon: Icon(Icons.grid_view_rounded),
+              label: 'Departamentos',
+            ),
+            const LNavigationDestination(
+              icon: Icon(Icons.storefront_outlined, size: 30),
+              selectedIcon: Icon(Icons.storefront_rounded, size: 36),
+              label: 'Loja',
+            ),
+            LNavigationDestination(
+              icon: Badge(
+                isLabelVisible: _cart.itemCount > 0,
+                label: LText('${_cart.itemCount}'),
+                child: const Icon(Icons.shopping_cart_outlined),
+              ),
+              selectedIcon: Badge(
+                isLabelVisible: _cart.itemCount > 0,
+                label: LText('${_cart.itemCount}'),
+                child: const Icon(Icons.shopping_cart),
+              ),
+              label: 'Carrinho',
+            ),
+            LNavigationDestination(
+              icon: _accountNavigationIcon(Icons.person_outline),
+              selectedIcon: _accountNavigationIcon(Icons.person),
+              label: 'Conta',
+            ),
+          ],
+        )),
       ),
     );
   }
@@ -1036,21 +1101,30 @@ class _StoreHomePageState extends State<StoreHomePage> {
     final data = _data;
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 16,
+        automaticallyImplyLeading: false,
+        centerTitle: false,
+        titleSpacing: 12,
         title: Row(
           children: [
             BrandLogo(
-              logoUrl: (widget.bootstrap.app.logoUrl?.trim().isNotEmpty ?? false)
-                  ? widget.bootstrap.app.logoUrl
-                  : (PlatformInfo.isIOS
-                      ? widget.bootstrap.app.iconIosUrl
-                      : widget.bootstrap.app.iconAndroidUrl),
+              logoUrl: GeneratedAppConfig.logoUrl.trim().isNotEmpty
+                  ? GeneratedAppConfig.logoUrl.trim()
+                  : ((PlatformInfo.isIOS
+                              ? GeneratedAppConfig.iconIosUrl
+                              : GeneratedAppConfig.iconAndroidUrl)
+                          .trim()
+                          .isNotEmpty
+                      ? (PlatformInfo.isIOS
+                              ? GeneratedAppConfig.iconIosUrl
+                              : GeneratedAppConfig.iconAndroidUrl)
+                          .trim()
+                      : null),
               size: 30,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: LText(
-                widget.bootstrap.app.name,
+                GeneratedAppConfig.appName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w900),
@@ -1059,18 +1133,10 @@ class _StoreHomePageState extends State<StoreHomePage> {
           ],
         ),
         actions: [
-          PopupMenuButton<ThemeMode>(
-            tooltip: tr('Tema'),
-            icon: const Icon(Icons.brightness_6_outlined),
-            onSelected: AppThemeModeController.instance.setMode,
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: ThemeMode.system,
-                child: LText('Tema do aparelho'),
-              ),
-              PopupMenuItem(value: ThemeMode.light, child: LText('Modo claro')),
-              PopupMenuItem(value: ThemeMode.dark, child: LText('Modo escuro')),
-            ],
+          IconButton(
+            tooltip: tr('Favoritos'),
+            icon: const Icon(Icons.favorite_border_rounded),
+            onPressed: widget.onOpenFavorites,
           ),
           IconButton(
             onPressed: widget.onOpenCart,
@@ -1279,7 +1345,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const LText('Categorias')),
+        appBar: AppBar(title: const LText('Departamentos')),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
@@ -1602,6 +1668,7 @@ class CartPage extends StatelessWidget {
     required this.api,
     required this.biometrics,
     required this.bootstrap,
+    this.onAuthenticated,
   });
   final CartController cart;
   final SecureSessionStore store;
@@ -1609,6 +1676,7 @@ class CartPage extends StatelessWidget {
   final ApiClient api;
   final BiometricService biometrics;
   final AppBootstrap bootstrap;
+  final Future<void> Function()? onAuthenticated;
 
   Future<bool> _ensureLogin(BuildContext context) async {
     try {
@@ -1824,6 +1892,7 @@ class CartPage extends StatelessWidget {
                                         ),
                                       ),
                                       IconButton.filledTonal(
+                                        style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
                                         visualDensity: VisualDensity.compact,
                                         onPressed: () =>
                                             cart.increment(line.lineId, 1),
@@ -1944,6 +2013,18 @@ class CartPage extends StatelessWidget {
                         : () async {
                             final logged = await _ensureLogin(context);
                             if (!logged || !context.mounted) return;
+                            await onAuthenticated?.call();
+                            if (!context.mounted) return;
+                            final review = cart.selectedItems.where(cart.needsReview).toList();
+                            if (review.isNotEmpty) {
+                              final line = review.first;
+                              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                content: LText('Confira a configuração deste produto.')));
+                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProductDetailPage(
+                                product: line.product, repository: StoreRepository(api, auth: auth),
+                                cart: cart, editingLine: line)));
+                              return;
+                            }
                             await Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => CheckoutPage(
@@ -1977,6 +2058,7 @@ class AccountPage extends StatefulWidget {
     required this.cart,
     required this.onLoggedOut,
     this.onProfilePhotoChanged,
+    this.onAuthenticated,
   });
   final SecureSessionStore store;
   final AuthRepository auth;
@@ -1987,6 +2069,7 @@ class AccountPage extends StatefulWidget {
   final CartController cart;
   final VoidCallback onLoggedOut;
   final ValueChanged<String?>? onProfilePhotoChanged;
+  final Future<void> Function()? onAuthenticated;
 
   @override
   State<AccountPage> createState() => _AccountPageState();
@@ -1998,7 +2081,6 @@ class _AccountPageState extends State<AccountPage> {
   String? _name;
   String? _photoUrl;
   bool _photoChanging = false;
-  bool _marketingConsent = false;
   final ImagePicker _imagePicker = ImagePicker();
   late final Future<Map<String,dynamic>> _socialContact;
 
@@ -2007,22 +2089,6 @@ class _AccountPageState extends State<AccountPage> {
     super.initState();
     _socialContact = widget.repository.careGet('/account/contact.php');
     _refresh();
-    _loadMarketingConsent();
-  }
-
-  Future<void> _loadMarketingConsent() async {
-    final consent = await MobileMetaEvents.hasConsent();
-    if (mounted) setState(() => _marketingConsent = consent);
-  }
-
-  Future<void> _setMarketingConsent(bool value) async {
-    try {
-      await MobileMetaEvents.setConsent(value);
-      if (mounted) setState(() => _marketingConsent = value);
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: LText('Não foi possível salvar a preferência.')));
-    }
   }
 
   Future<void> _refresh() => refreshSession();
@@ -2124,6 +2190,7 @@ class _AccountPageState extends State<AccountPage> {
       ),
     );
     await _refresh();
+    if (_logged) await widget.onAuthenticated?.call();
   }
 
   Future<void> _changeProfilePhoto() async {
@@ -2193,8 +2260,10 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<void> _logout() async {
     // Opt-in e por usuario: nunca reaproveitar a permissao de outra conta.
-    await MobileMetaEvents.setConsent(false);
+    try { await MobileMetaEvents.clearDecision(); } catch (_) {}
+    await widget.onAuthenticated?.call();
     await widget.auth.logout();
+    await widget.cart.discardLocalAccount();
     if (mounted) widget.onLoggedOut();
   }
 
@@ -2204,10 +2273,11 @@ class _AccountPageState extends State<AccountPage> {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page()));
   }
 
-  Widget _menu(IconData icon, String title, VoidCallback action) => Card(
+  Widget _menu(IconData icon, String title, VoidCallback action, {String? subtitle}) => Card(
         child: ListTile(
             leading: Icon(icon),
             title: LText(title),
+            subtitle: subtitle == null ? null : LText(subtitle),
             trailing: const Icon(Icons.chevron_right),
             onTap: action),
       );
@@ -2314,23 +2384,21 @@ class _AccountPageState extends State<AccountPage> {
               return StoreSocialLinks(links:contact['social_links'],title:'Siga a loja');
             },
           ),
-          if (_logged && widget.bootstrap.features.ads && widget.bootstrap.features.adsAttribution)
-            Card(child: SwitchListTile(
-              secondary: const Icon(Icons.campaign_outlined),
-              value: _marketingConsent,
-              onChanged: _setMarketingConsent,
-              title: const LText('Compartilhar eventos de uso para anúncios'),
-              subtitle: const LText('Opcional. Permite medir visualizações, pesquisas e carrinho. Você pode desligar quando quiser.'),
-            )),
+          _menu(
+              Icons.brightness_6_outlined,
+              'Tema',
+              () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const _ThemeSettingsPage()))),
           _menu(
               Icons.settings_outlined,
-              'Configurações Locais e Segurança',
+              'Configurações e Privacidade',
               () => _openAccountDestination(() => LocalSecurityPage(
                   auth: widget.auth,
                   store: widget.store,
                   biometrics: widget.biometrics,
                   bootstrap: widget.bootstrap,
-                  repository: widget.repository))),
+                  repository: widget.repository)),
+              subtitle: 'Idioma, segurança e notificações'),
           _menu(
               Icons.info_outline,
               'Sobre o App',
@@ -2640,6 +2708,7 @@ class _ProductCardState extends State<_ProductCard> {
               Align(
                 alignment: Alignment.centerRight,
                 child: IconButton.filledTonal(
+                  style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
                   tooltip: tr('Adicionar ao carrinho'),
                   visualDensity: VisualDensity.compact,
                   constraints: BoxConstraints.tightFor(
@@ -3576,6 +3645,7 @@ class _SponsoredProductCard extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
                   onPressed: product.available
                       ? () => Navigator.of(context).push(
                             MaterialPageRoute(
@@ -3773,7 +3843,7 @@ class _HomeQuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = <({IconData icon, String label, VoidCallback action})>[
       (icon: Icons.local_offer_outlined, label: 'Ofertas', action: onOffers),
-      (icon: Icons.grid_view_rounded, label: 'Setores', action: onCategories),
+      (icon: Icons.grid_view_rounded, label: 'Departamentos', action: onCategories),
       (icon: Icons.favorite_outline, label: 'Favoritos', action: onFavorites),
       if (onClub != null)
         (icon: Icons.loyalty_outlined, label: 'Clube', action: onClub!),
@@ -3790,7 +3860,7 @@ class _HomeQuickActions extends StatelessWidget {
         itemBuilder: (_, i) {
           final item = items[i];
           return SizedBox(
-            width: 76,
+            width: item.label == 'Departamentos' ? 104 : 76,
             child: InkWell(
               onTap: item.action,
               borderRadius: BorderRadius.circular(15),
@@ -4363,3 +4433,31 @@ class _FavoritesPageState extends State<FavoritesPage> {
   );
 }
 
+
+class _ThemeSettingsPage extends StatelessWidget {
+  const _ThemeSettingsPage();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const LText('Tema')),
+    body: ValueListenableBuilder<ThemeMode>(
+      valueListenable: AppThemeModeController.instance,
+      builder: (context, mode, _) => ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(child: Column(children: [
+            for (final item in const [
+              (ThemeMode.system, Icons.smartphone, 'Tema do aparelho'),
+              (ThemeMode.light, Icons.light_mode_outlined, 'Modo claro'),
+              (ThemeMode.dark, Icons.dark_mode_outlined, 'Modo escuro'),
+            ])
+              RadioListTile<ThemeMode>(
+                secondary: Icon(item.$2), title: LText(item.$3),
+                value: item.$1, groupValue: mode,
+                onChanged: (value) { if (value != null) AppThemeModeController.instance.setMode(value); },
+              ),
+          ])),
+        ],
+      ),
+    ),
+  );
+}

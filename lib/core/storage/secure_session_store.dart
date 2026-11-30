@@ -1,4 +1,5 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SecureSessionStore {
   static const _access = 'soft_access_token';
@@ -61,7 +62,22 @@ class SecureSessionStore {
     }
   }
 
+  Future<void> bindMarketingAccount(String? customerId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final previous = prefs.getString('soft_mobile_marketing_account_v2');
+    if (customerId == null || customerId.isEmpty || previous != customerId) {
+      await prefs.remove('soft_mobile_marketing_consent_v2');
+      await prefs.remove('soft_mobile_marketing_install_v1');
+    }
+    if (customerId != null && customerId.isNotEmpty) {
+      await prefs.setString('soft_mobile_marketing_account_v2', customerId);
+    } else {
+      await prefs.remove('soft_mobile_marketing_account_v2');
+    }
+  }
+
   Future<void> clearSession() async {
+    try { await bindMarketingAccount(null); } catch (_) {}
     await Future.wait([
       _storage.delete(key: _access),
       _storage.delete(key: _refresh),

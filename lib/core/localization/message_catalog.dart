@@ -1,6 +1,25 @@
 // App-owned interface messages. Server catalog and legal documents stay verbatim.
 class MessageCatalog {
   static const Map<String, List<String>> messages = {
+    "Privacidade e experiência de compra": ["Privacy and shopping experience", "Privacidad y experiencia de compra"],
+    "Os dados essenciais são utilizados para login, segurança, carrinho e pedidos. Você pode utilizar a loja independentemente da sua escolha sobre publicidade.": ["Essential data is used for login, security, cart and orders. You can use the store regardless of your advertising choice.", "Los datos esenciales se utilizan para el inicio de sesión, seguridad, carrito y pedidos. Puede utilizar la tienda independientemente de su elección sobre publicidad."],
+    "Com sua autorização, compartilharemos com a Meta informações do dispositivo, endereço IP e eventos de visualização de produtos, pesquisas e carrinho para medir campanhas publicitárias. Se a loja habilitar a correspondência avançada, também poderão ser enviados identificadores de cadastro protegidos por hash.": ["With your permission, we will share device information, IP address and product views, searches and cart events with Meta to measure advertising campaigns. If advanced matching is enabled, hashed account identifiers may also be sent.", "Con su autorización, compartiremos con Meta información del dispositivo, dirección IP y eventos de vistas de productos, búsquedas y carrito para medir campañas publicitarias. Si se habilita la coincidencia avanzada, también pueden enviarse identificadores de registro protegidos mediante hash."],
+    "A autorização é opcional e pode ser alterada a qualquer momento em Minha Conta.": ["Permission is optional and can be changed at any time in My Account.", "La autorización es opcional y puede modificarse en Mi Cuenta en cualquier momento."],
+    "Aceitar e continuar": ["Accept and continue", "Aceptar y continuar"],
+    "Continuar somente com dados essenciais": ["Continue with essential data only", "Continuar solo con datos esenciales"],
+    "Não foi possível salvar a preferência. Tente novamente.": ["Could not save your preference. Try again.", "No se pudo guardar la preferencia. Inténtelo de nuevo."],
+
+    'Idioma, segurança e notificações': ['Language, security and notifications', 'Idioma, seguridad y notificaciones'],
+    'Configurações e Privacidade': ['Settings and privacy', 'Configuración y privacidad'],
+    'Confira a configuração deste produto.': ['Review this product configuration.', 'Revisa la configuración de este producto.'],
+    'Departamentos': ['Departments', 'Departamentos'],
+    'Dptos': ['Depts', 'Dptos'],
+    'Data de nascimento (18+)': ['Date of birth (18+)', 'Fecha de nacimiento (18+)'],
+    'Nascimento do responsável (18+)': ['Responsible adult birth date (18+)', 'Fecha de nacimiento del responsable (18+)'],
+    'Informe sua data de nascimento': ['Enter your date of birth', 'Introduce tu fecha de nacimiento'],
+    'Informe sua data de nascimento (18 anos ou mais).': ['Enter your date of birth (18 or older).', 'Introduce tu fecha de nacimiento (18 años o más).'],
+    'Cadastro permitido somente para maiores de 18 anos.': ['Registration is limited to adults aged 18 or older.', 'El registro está limitado a mayores de 18 años.'],
+
     // REV9 - embalagem de presente no checkout.
     'Embalagem para presente': ['Gift wrapping', 'Envoltura de regalo'],
     'Sem embalagem para presente': ['No gift wrapping', 'Sin envoltura de regalo'],
@@ -15,11 +34,6 @@ class MessageCatalog {
     'Todos os produtos': ['All products', 'Todos los productos'],
     'Carregar mais produtos': ['Load more products', 'Cargar más productos'],
     // Android REV3: endereco por GPS e favoritos — 3 idiomas.
-    "Permissão de localização bloqueada. Autorize nos Ajustes do iPhone ou digite o endereço.": [
-      "Location permission is blocked. Enable it in iPhone Settings or enter the address manually.",
-      "El permiso de ubicación está bloqueado. Actívelo en los ajustes del iPhone o escriba la dirección."
-    ],
-
     "Não foi possível obter a localização agora. Você pode digitar o endereço manualmente.": [
       "Could not get your location right now. You can enter the address manually.",
       "No se pudo obtener su ubicación ahora. Puede ingresar la dirección manualmente."

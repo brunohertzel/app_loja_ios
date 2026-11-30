@@ -1,4 +1,3 @@
-import '../../core/config/platform_info.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -219,9 +218,7 @@ class AddressFormState extends State<AddressForm> {
         permission = await Geolocator.requestPermission();
       }
       if (permission == LocationPermission.deniedForever) {
-        throw StateError(PlatformInfo.isIOS
-            ? 'Permissão de localização bloqueada. Autorize nos Ajustes do iPhone ou digite o endereço.'
-            : 'Permissão de localização bloqueada. Autorize nas configurações do Android ou digite o endereço.');
+        throw StateError('Permissão de localização bloqueada. Autorize nas configurações do Android ou digite o endereço.');
       }
       if (permission == LocationPermission.denied) {
         throw StateError('Localização não autorizada. Você pode cadastrar o endereço manualmente.');

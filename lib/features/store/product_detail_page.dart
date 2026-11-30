@@ -172,7 +172,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   void _onManualQuantity(String raw) {
-    final value = double.tryParse(raw.replaceAll(',', '.'));
+    final normalized = raw.contains(',') ? raw.replaceAll('.', '').replaceAll(',', '.') : raw;
+    final value = double.tryParse(normalized);
     if (value == null) return;
     setState(() => _quantityVisual = _quantityRules.normalize(value,
         hasMultiplier: _quantityOption != null));
@@ -181,10 +182,19 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   void _selectSingle(ProductOptionBlock block, int? id) {
     if (id == null) return;
     setState(() {
+      final previousMultiplier = _quantityOption?.quantityMultiplier;
       for (final option in block.options) {
         _selectedIds.remove(option.id);
       }
       _selectedIds.add(id);
+      final nextMultiplier = _quantityOption?.quantityMultiplier;
+      final editing = widget.editingLine;
+      if (editing != null && !editing.optionsSaved && previousMultiplier == null && nextMultiplier != null && nextMultiplier > 0) {
+        final portions = editing.quantityReal / nextMultiplier;
+        if ((portions.round() * nextMultiplier - editing.quantityReal).abs() < .00051 && portions >= 1) {
+          _quantityVisual = portions.roundToDouble();
+        }
+      }
       _normalizeVisualAfterOptionChange();
     });
   }
@@ -221,7 +231,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     for (final block in _product.optionBlocks) {
       if (!block.isRequired) continue;
       if (block.type == 'number') {
-        final hasValue = block.options.any((o) {
+        final hasValue = block.options.every((o) {
           final value = _numberControllers[o.id]?.text.trim() ?? '';
           return value.isNotEmpty;
         });
@@ -297,6 +307,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   bool _addCurrentToCart({bool closePage = true}) {
+    if (!_product.available || !_product.price.isFinite || _product.price <= 0 || calculateCampaign(_product, _quantityReal).subtotal < 0.005) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LText('Produto indisponível para venda.')));
+      return false;
+    }
     if (_loading || _error != null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: LText('Não foi possível carregar as opções atuais do produto.'),
@@ -861,6 +875,7 @@ class _ProductDetailPrice extends StatelessWidget {
               ? Colors.green.shade700
               : Theme.of(context).colorScheme.primary,
         );
+    if (!product.available || product.price <= 0) return const LText('Preço indisponível');
     final mode = product.priceDisplayMode.toUpperCase();
     if (mode == 'CHEIO_E_MENOR' && product.fractionPrice != null) {
       return Column(
@@ -1207,28 +1222,40 @@ class _CampaignBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = product.campaign!;
     String title;
-    if (c.type == 'SIMPLES') {
+    final validOffer = c.offerPrice > 0 && c.offerPrice < product.basePrice;
+    final validQuantity = c.minimumQuantity > 0 && c.paidQuantity > 0 && c.paidQuantity < c.minimumQuantity;
+    if ((c.type == 'SIMPLES' || c.type == 'KIT') && validOffer) {
       title =
           'Na promoção sai por ${_money(c.offerPrice)} ${_unitText(product.unit)}';
-    } else if (c.type == 'QTDE_MINIMA') {
+    } else if (c.type == 'QTDE_MINIMA' && validOffer && c.minimumQuantity > 0) {
       title =
           'A partir de ${formatQuantity(c.minimumQuantity, 3)} ${product.unit ?? ''}: ${_money(c.offerPrice)} ${_unitText(product.unit)}';
-    } else if (c.type == 'LEVE_X_PAGUE_Y') {
+    } else if ((c.type == 'LEVE_X_PAGUE_Y' || c.type == 'KIT_LEVE_X') && validQuantity) {
       title =
           'Leve ${formatQuantity(c.minimumQuantity, 3)} e pague ${formatQuantity(c.paidQuantity, 3)}';
     } else {
       title = c.name;
     }
+    // O aviso precisa usar cores coerentes entre si. No modo escuro, a
+    // tipografia herdava texto claro em um fundo amarelo/verde quase branco.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = pricing.applied
+        ? (isDark ? const Color(0xFF163D2B) : const Color(0xFFF0FDF4))
+        : (isDark ? const Color(0xFF3C2E19) : const Color(0xFFFFFBEB));
+    final borderColor = pricing.applied
+        ? (isDark ? const Color(0xFF397956) : const Color(0xFFBBF7D0))
+        : (isDark ? const Color(0xFF92722C) : const Color(0xFFFDE68A));
+    final textColor = pricing.applied
+        ? (isDark ? const Color(0xFFE5FBEF) : const Color(0xFF14532D))
+        : (isDark ? const Color(0xFFFFF0D2) : const Color(0xFF422006));
+    final iconColor = pricing.applied
+        ? (isDark ? const Color(0xFF86E8AE) : Colors.green.shade700)
+        : (isDark ? const Color(0xFFFFC765) : Colors.orange.shade800);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color:
-            pricing.applied ? const Color(0xFFF0FDF4) : const Color(0xFFFFFBEB),
-        border: Border.all(
-          color: pricing.applied
-              ? const Color(0xFFBBF7D0)
-              : const Color(0xFFFDE68A),
-        ),
+        color: bgColor,
+        border: Border.all(color: borderColor),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -1236,9 +1263,7 @@ class _CampaignBox extends StatelessWidget {
         children: [
           Icon(
             pricing.applied ? Icons.local_offer : Icons.card_giftcard,
-            color: pricing.applied
-                ? Colors.green.shade700
-                : Colors.orange.shade800,
+            color: iconColor,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1247,11 +1272,17 @@ class _CampaignBox extends StatelessWidget {
               children: [
                 LText(
                   title,
-                  style: const TextStyle(fontWeight: FontWeight.w900),
+                  style: TextStyle(
+                    color: textColor,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
                 if ((pricing.message ?? '').isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  LText(pricing.message!, style: const TextStyle(fontSize: 12)),
+                  LText(
+                    pricing.message!,
+                    style: TextStyle(color: textColor, fontSize: 12),
+                  ),
                 ],
               ],
             ),
@@ -1347,6 +1378,7 @@ class _QuantityCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
+                  style: IconButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Theme.of(context).colorScheme.onPrimary),
                   onPressed: onPlus,
                   icon: const Icon(Icons.add),
                 ),
