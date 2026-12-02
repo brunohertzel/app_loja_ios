@@ -187,7 +187,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _loginGoogle() async {
     final cfg = widget.bootstrap.security;
-    if (!cfg.googleLoginEnabled ||
+    if (PlatformInfo.isIOS || !cfg.googleLoginEnabled ||
         GeneratedAppConfig.googleWebClientId.trim().isEmpty ||
         (PlatformInfo.isIOS && GeneratedAppConfig.googleIosClientId.trim().isEmpty)) {
       setState(
@@ -446,7 +446,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                       ],
-                      if (widget.bootstrap.security.googleLoginEnabled &&
+                      if (!PlatformInfo.isIOS && widget.bootstrap.security.googleLoginEnabled &&
                           GeneratedAppConfig.googleWebClientId.isNotEmpty &&
                           (!PlatformInfo.isIOS || GeneratedAppConfig.googleIosClientId.isNotEmpty)) ...[
                         const SizedBox(height: 10),

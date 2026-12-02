@@ -316,6 +316,35 @@ class ProductOptionBlock {
       };
 }
 
+// O Mobile 1.14.11 envia name/description consolidados. Quando a API
+// disponibilizar os campos de origem, estes prevalecem, inclusive se vazios.
+String resolveProductName(Map<String, dynamic> json) {
+  const ecommerce = ['descricao_ecommerce', 'descricao_site', 'ecommerce_description'];
+  const complete = ['descricao_completa', 'descricao', 'complete_description'];
+  const fiscal = ['descricao_nf', 'descricao_reduzida', 'nf_description'];
+  const rawKeys = [...ecommerce, ...complete, ...fiscal];
+  String? valid(dynamic value) {
+    if (value is! String) return null;
+    final text = value.trim();
+    final visible = text.replaceAll(RegExp(r'<[^>]*>'), '').replaceAll(RegExp(r'&nbsp;|&#160;|&#x[aA]0;'), ' ').replaceAll('\u00a0', ' ').trim();
+    if (visible.isEmpty || RegExp(r'^(produto(?:\s+[#-]?\s*\d+)?|null|undefined|n/a)$', caseSensitive: false).hasMatch(visible)) return null;
+    return text;
+  }
+  String? first(Iterable<String> keys) {
+    for (final key in keys) {
+      final text = valid(json[key]);
+      if (text != null) return text;
+    }
+    return null;
+  }
+  if (rawKeys.any(json.containsKey)) {
+    return first(ecommerce) ?? first(complete) ?? first(fiscal) ?? '';
+  }
+  // API legada: name é COALESCE(site, completa, NF); description é
+  // alternativa sem o nome artificial. full_description pode ser observacao.
+  return first(['name', 'nome', 'nome_ecommerce', 'description']) ?? '';
+}
+
 class StoreProduct {
   const StoreProduct({
     required this.id,
@@ -393,6 +422,8 @@ class StoreProduct {
   double get basePrice => oldPrice != null && oldPrice! > 0 ? oldPrice! : price;
   bool get hasOffer => price.isFinite && price > 0 && oldPrice != null && oldPrice! > price;
   bool get needsConfiguration => optionBlocks.isNotEmpty;
+  bool get hasValidDescription => resolveProductName({'name': name}).isNotEmpty;
+  bool get isCatalogVisible => hasValidDescription && price.isFinite && price > 0;
 
   factory StoreProduct.fromJson(Map<String, dynamic> json) {
     final rawPrice = _d(json['price'] ?? json['preco'] ?? json['preco_venda']);
@@ -415,13 +446,7 @@ class StoreProduct {
     }
     return StoreProduct(
       id: _s(json['id'] ?? json['produto_id'] ?? json['codigo'], ''),
-      name: _s(
-        json['name'] ??
-            json['nome'] ??
-            json['descricao_site'] ??
-            json['descricao'],
-        'Produto',
-      ),
+      name: resolveProductName(json),
       price: safePrice,
       oldPrice: !hidden && rawOld != null && rawOld.isFinite && safePrice > 0 && rawOld > safePrice ? rawOld : null,
       imageUrl: _nullable(
@@ -446,7 +471,7 @@ class StoreProduct {
         json['recommendations'] ??
             json['recomendacoes'] ??
             json['produtos_sugeridos'],
-      ).map(StoreProduct.fromJson).toList(),
+      ).map(StoreProduct.fromJson).where((p) => p.isCatalogVisible).toList(),
       unit: unit,
       categoryId: _nullable(
         json['category_id'] ?? json['categoria_id'] ?? json['departamento_id'],
@@ -465,7 +490,7 @@ class StoreProduct {
         _map(json['price_display'])['fraction_label'] ?? json['fraction_label'],
       ),
       videoUrl: _nullable(json['video_url']),
-      available: !hidden && safePrice > 0 && _b(json['available'] ?? json['disponivel'] ?? json['ativo'], true),
+      available: resolveProductName(json).isNotEmpty && !hidden && safePrice > 0 && _b(json['available'] ?? json['disponivel'] ?? json['ativo'], true),
       favorite: _b(json['favorite'] ?? json['favorito'], false),
       step: _d(json['step'] ?? json['incremento'] ?? 1, fallback: 1),
       gallery: galleries,
@@ -730,7 +755,7 @@ class StoreSponsoredCampaign {
         ),
         products: _list(
           json['products'] ?? json['produtos'],
-        ).map(StoreProduct.fromJson).where((p) => p.price > 0).toList(),
+        ).map(StoreProduct.fromJson).where((p) => p.isCatalogVisible).toList(),
       );
 }
 
@@ -794,16 +819,16 @@ class StoreHomeData {
       ).map(StoreCategory.fromJson).where((c) => c.shouldShow).toList(),
       offers: _list(
         data['offers'] ?? data['ofertas'],
-      ).map(StoreProduct.fromJson).where((p) => p.price > 0).toList(),
+      ).map(StoreProduct.fromJson).where((p) => p.isCatalogVisible).toList(),
       sponsored: _list(
         data['sponsored'] ?? data['patrocinados'],
-      ).map(StoreProduct.fromJson).where((p) => p.price > 0).toList(),
+      ).map(StoreProduct.fromJson).where((p) => p.isCatalogVisible).toList(),
       sponsoredCampaigns: _list(
         data['sponsored_campaigns'] ?? data['campanhas_patrocinadas'],
       ).map(StoreSponsoredCampaign.fromJson).toList(),
       products: _list(
         data['products'] ?? data['produtos'] ?? data['featured'],
-      ).map(StoreProduct.fromJson).where((p) => p.price > 0).toList(),
+      ).map(StoreProduct.fromJson).where((p) => p.isCatalogVisible).toList(),
       club: _map(data['club'] ?? data['discount_club'] ?? data['clube_descontos']).isEmpty
           ? null
           : StoreClubInfo.fromJson(_map(data['club'] ??

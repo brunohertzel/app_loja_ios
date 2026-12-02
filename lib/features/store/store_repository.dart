@@ -115,7 +115,7 @@ class StoreRepository {
                 e.map((key, value) => MapEntry(key.toString(), value)),
               ),
             )
-            .where((p) => p.price > 0)
+            .where((p) => p.isCatalogVisible)
             .toList(growable: false);
     return StoreProductsPage(
       products: products,
@@ -327,7 +327,7 @@ class StoreRepository {
       () =>
           api.post('/profile.php', <String, dynamic>{'resource': 'favorites'}),
     );
-    return listValue(json['products']).map(StoreProduct.fromJson).toList();
+    return listValue(json['products']).map(StoreProduct.fromJson).where((p) => p.isCatalogVisible).toList();
   }
 
   Future<bool> toggleFavorite(String productId) async {
@@ -413,7 +413,9 @@ class StoreRepository {
       final raw = mapValue(
         json['product'] ?? mapValue(json['data'])['product'],
       );
-      return raw.isEmpty ? null : StoreProduct.fromJson(raw);
+      if (raw.isEmpty) return null;
+      final product = StoreProduct.fromJson(raw);
+      return product.hasValidDescription ? product : null;
     } on ApiException catch (e) {
       if (e.statusCode == 404) return null;
       rethrow;
@@ -433,6 +435,9 @@ class StoreRepository {
     final product = StoreProduct.fromJson(
       data.map((key, value) => MapEntry(key.toString(), value)),
     );
+    if (!product.hasValidDescription) {
+      throw const ApiException('Produto não localizado.', code: 'PRODUCT_NOT_FOUND');
+    }
     unawaited(trackMarketingEvent('product_viewed',
         payload: {'product_id': int.tryParse(product.id) ?? 0}));
     return product;

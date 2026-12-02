@@ -1,4 +1,4 @@
-// GENERATED FILE - Soft Ecommerce iOS 1.6.48 (208)
+// GENERATED FILE - Soft Ecommerce iOS 1.6.49 (209)
 // Source: API do cliente via tooling/sync_ios_branding.py
 // Nao edite manualmente. Sincronize novamente antes de cada release.
 class GeneratedAppConfig {
@@ -21,9 +21,9 @@ class GeneratedAppConfig {
   static const String googlePayMerchantId = 'BCR2DN6D6C5JFYTR';
   static const String googlePayMerchantName = 'Carnes Mercês';
   static const String releaseModuleVersion = '1.14.11';
-  static const String releaseCurrentVersion = '1.6.48';
-  static const String releaseCurrentBuild = '208';
+  static const String releaseCurrentVersion = '1.6.49';
+  static const String releaseCurrentBuild = '209';
   static const String releaseMinVersion = '1.6.39';
   static const bool releaseForceUpdate = false;
-  static const String releaseStoreUrl = '';
+  static const String releaseStoreUrl = 'https://apps.apple.com/br/app/id6842004883';
 }

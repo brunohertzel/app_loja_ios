@@ -298,7 +298,7 @@ class CartController extends ChangeNotifier {
     required String observationSummary,
     double? quantityMultiplier,
   }) {
-    if (!product.available || product.price <= 0 || !quantityReal.isFinite || quantityReal <= 0 || calculateCampaign(product, quantityReal).subtotal < 0.005) return;
+    if (!product.hasValidDescription || !product.available || product.price <= 0 || !quantityReal.isFinite || quantityReal <= 0 || calculateCampaign(product, quantityReal).subtotal < 0.005) return;
     final lineId = buildLineId(
       product: product,
       selectedVariationIds: selectedVariationIds,
@@ -346,7 +346,7 @@ class CartController extends ChangeNotifier {
     double? quantityMultiplier,
   }) {
     final old = _items[originalLineId];
-    if (old == null || old.product.id != product.id || !product.available || product.price <= 0 || !quantityReal.isFinite || quantityReal <= 0 || calculateCampaign(product, quantityReal).subtotal < 0.005) {
+    if (old == null || old.product.id != product.id || !product.hasValidDescription || !product.available || product.price <= 0 || !quantityReal.isFinite || quantityReal <= 0 || calculateCampaign(product, quantityReal).subtotal < 0.005) {
       return false;
     }
     final newId = buildLineId(

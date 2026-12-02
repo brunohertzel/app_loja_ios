@@ -31,6 +31,7 @@ import 'barcode_scanner_page.dart';
 import 'checkout_page.dart';
 import 'product_detail_page.dart';
 import 'store_models.dart';
+import 'navigation_labels.dart';
 import 'store_repository.dart';
 
 class StoreShell extends StatefulWidget {
@@ -319,6 +320,15 @@ class _StoreShellState extends State<StoreShell> {
       ),
     ];
 
+    final navStyle = (Theme.of(context).textTheme.labelMedium ?? const TextStyle())
+        .copyWith(color: Theme.of(context).colorScheme.onSurface,
+            fontWeight: FontWeight.w600);
+    final navLabel = fitDepartmentNavigationLabel(
+      width: MediaQuery.sizeOf(context).width - MediaQuery.paddingOf(context).horizontal,
+      fullLabel: tr('Departamentos'), shortLabel: tr('Dptos'),
+      style: navStyle, scaler: MediaQuery.textScalerOf(context),
+      direction: Directionality.of(context),
+    );
     return AnimatedBuilder(
       animation: _cart,
       builder: (context, _) => Scaffold(
@@ -347,10 +357,7 @@ class _StoreShellState extends State<StoreShell> {
         bottomNavigationBar: Theme(
           data: Theme.of(context).copyWith(navigationBarTheme:
             Theme.of(context).navigationBarTheme.copyWith(labelTextStyle:
-              WidgetStatePropertyAll(TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontSize: (MediaQuery.sizeOf(context).width / 43).clamp(8.0, 11.0).toDouble(),
-                fontWeight: FontWeight.w600)))),
+              WidgetStatePropertyAll(navStyle.copyWith(fontSize: navLabel.fontSize)))),
           child: NavigationBar(
           // Nome completo, com fonte adaptada à largura disponível.
           labelBehavior: MediaQuery.sizeOf(context).width < 320
@@ -377,10 +384,11 @@ class _StoreShellState extends State<StoreShell> {
               selectedIcon: Icon(Icons.local_offer),
               label: 'Ofertas',
             ),
-            const LNavigationDestination(
-              icon: Icon(Icons.grid_view_outlined),
-              selectedIcon: Icon(Icons.grid_view_rounded),
-              label: 'Departamentos',
+            NavigationDestination(
+              icon: const Icon(Icons.grid_view_outlined),
+              selectedIcon: const Icon(Icons.grid_view_rounded),
+              label: navLabel.label,
+              tooltip: tr('Departamentos'),
             ),
             const LNavigationDestination(
               icon: Icon(Icons.storefront_outlined, size: 30),
@@ -1041,7 +1049,7 @@ class _StoreHomePageState extends State<StoreHomePage> {
       // O servidor valida a sessao e retorna somente os favoritos do usuario.
       final favorites = await widget.repository.favorites();
       if (!mounted) return;
-      setState(() => _favoriteProducts = favorites.where((p) => p.price > 0).toList());
+      setState(() => _favoriteProducts = favorites.where((p) => p.isCatalogVisible).toList());
     } catch (_) {
       if (mounted) setState(() => _favoriteProducts = const []);
     }
@@ -4388,7 +4396,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
     setState(() { _loading = true; _error = null; });
     try {
       final items = await widget.repository.favorites();
-      if (mounted) setState(() => _products = items.where((p) => p.price > 0).toList());
+      if (mounted) setState(() => _products = items.where((p) => p.isCatalogVisible).toList());
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {

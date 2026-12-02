@@ -22,8 +22,8 @@ with zipfile.ZipFile(ipa) as z:
     app_name = matches[0].split('/')[1]
     info = plistlib.loads(z.read(matches[0]))
     for key, expected in {'CFBundleIdentifier': 'br.com.softsistemas.carnesmerces',
-                          'CFBundleShortVersionString': '1.6.48',
-                          'CFBundleVersion': '208'}.items():
+                          'CFBundleShortVersionString': '1.6.49',
+                          'CFBundleVersion': '209'}.items():
         if str(info.get(key)) != expected:
             raise SystemExit(f'{key} incorreto: {info.get(key)}; esperado {expected}')
 # ditto preserves the symlinks and permissions of the exported app.
@@ -36,7 +36,7 @@ with tempfile.TemporaryDirectory() as work:
     if not any(line.startswith(('Authority=Apple Distribution:', 'Authority=iPhone Distribution:'))
                for line in (details.stderr + '\n' + details.stdout).splitlines()):
         raise SystemExit('IPA sem assinatura Apple Distribution reconhecida')
-final = ipa.with_name('Carnes_Merces_1.6.48_208_SIGNED.ipa')
+final = ipa.with_name('Carnes_Merces_1.6.49_209_SIGNED.ipa')
 if ipa != final:
     ipa.rename(final)
 print(f'IPA assinado validado: {final.name}')
