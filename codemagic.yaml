@@ -1,20 +1,25 @@
-# Carnes Merces - iOS SEM assinatura Apple Developer
-# Build do .app com --no-codesign, empacotado em .ipa para sideload e assinatura local.
-# O IPA gerado AINDA NAO ESTA ASSINADO e nao instala sozinho no iPhone.
+# Carnes Merces - IPA assinado para App Store Connect / TestFlight
+# A chave privada, certificado e perfil ficam somente no Codemagic.
+# Upload automatico; sem submissao a revisao externa ou publicacao na App Store.
 workflows:
-  carnes-merces-ios-unsigned:
-    name: "Carnes Merces - iOS sem certificado (IPA para Sideloadly)"
+  carnes-merces-ios-testflight:
+    name: "Carnes Merces - iOS TestFlight 1.6.48 (208)"
     instance_type: mac_mini_m2
     max_build_duration: 60
+    integrations:
+      app_store_connect: CarnesMerces
     environment:
       flutter: stable
       xcode: latest
       cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: br.com.softsistemas.carnesmerces
       vars:
         SOFT_API_BASE_URL: "https://loja.carnesmerces.com.br/api/mobile/v1"
-        # Opcional: SOFT_GOOGLE_IOS_CLIENT_ID: "<ID OAuth iOS>.apps.googleusercontent.com"
+        # Opcional: SOFT_GOOGLE_IOS_CLIENT_ID: "<OAuth iOS>.apps.googleusercontent.com"
     scripts:
-      - name: Gerar projeto iOS e preparar permissões
+      - name: Gerar projeto iOS e preparar marca e permissoes
         script: |
           set -eu
           flutter --version
@@ -22,7 +27,7 @@ workflows:
           flutter create --no-pub --platforms=ios --org br.com.softsistemas --project-name soft_ecommerce_mobile .
           python3 tooling/prepare_ios.py
           flutter pub get
-      - name: Testar GPS, branding, promoções, carrinho e consentimento
+      - name: Testar GPS, branding, promocoes, carrinho e consentimento
         script: |
           set -eu
           flutter test test/rev5_gps_city_test.dart test/rev6_ios_branding_test.dart test/cart_options_1647_test.dart test/promotion_meta_1645_test.dart test/marketing_consent_1646_test.dart
@@ -30,28 +35,32 @@ workflows:
         script: |
           set -eu
           flutter analyze lib --no-fatal-infos --no-fatal-warnings
-      - name: Compilar iOS sem certificado
+      - name: Aplicar certificado e perfil de distribuicao ao Xcode
         script: |
           set -eu
-          flutter build ios --release --no-codesign \
-            --build-name=1.6.47 --build-number=207 \
+          xcode-project use-profiles
+          test -s "$HOME/export_options.plist"
+      - name: Instalar dependencias nativas
+        script: |
+          set -eu
+          cd ios
+          pod install
+      - name: Compilar IPA assinado
+        script: |
+          set -eu
+          flutter build ipa --release \
+            --build-name=1.6.48 --build-number=208 \
+            --export-options-plist="$HOME/export_options.plist" \
             --dart-define=SOFT_API_BASE_URL="$SOFT_API_BASE_URL"
-      - name: Empacotar .app como IPA sem assinatura para Sideloadly
+      - name: Validar IPA assinado e identificadores
         script: |
           set -eu
-          test -d build/ios/iphoneos/Runner.app
-          mkdir -p build/ios/ipa
-          temp_dir="$(mktemp -d)"
-          cp -R build/ios/iphoneos/Runner.app "$temp_dir/Runner.app"
-          mkdir -p "$temp_dir/Payload"
-          mv "$temp_dir/Runner.app" "$temp_dir/Payload/Runner.app"
-          ipa_file="$CM_BUILD_DIR/build/ios/ipa/Carnes_Merces_1.6.47_207_UNSIGNED.ipa"
-          (cd "$temp_dir" && zip -q -r "$ipa_file" Payload)
-          unzip -t "$ipa_file" >/dev/null
-          test -s "$ipa_file"
-          echo "IPA SEM ASSINATURA gerado em: $ipa_file"
-          rm -rf "$temp_dir"
+          python3 tooling/verify_ios_ipa.py
     artifacts:
       - build/ios/ipa/*.ipa
-      - build/ios/iphoneos/*.app/**
       - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false

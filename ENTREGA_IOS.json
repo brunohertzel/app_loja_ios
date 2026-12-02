@@ -1,16 +1,21 @@
 {
   "app": "Carnes Mercês",
   "base_flutter": "1.6.47+207",
-  "target": "iOS testes internos / IPA unsigned",
+  "target": "iOS assinado / TestFlight interno via App Store Connect",
   "bundle_id": "br.com.softsistemas.carnesmerces",
   "api": "https://loja.carnesmerces.com.br/api/mobile/v1",
   "ios_deployment_target": "15.5",
   "ios_generated_by": "flutter create on Codemagic macOS",
-  "build_ready": "requires Codemagic macOS build; unsigned IPA needs signing for device install",
+  "build_ready": "Workflow preparado; assinatura, compilacao e upload requerem Codemagic macOS e credenciais validas",
   "source": "iOS 1.6.42 + Android 1.6.47 Build 207 shared Flutter",
   "languages": [
     "pt_BR",
     "en",
     "es"
-  ]
+  ],
+  "version": "1.6.48+208",
+  "workflow": "carnes-merces-ios-testflight",
+  "integration": "CarnesMerces",
+  "automatic_app_store_submission": false,
+  "automatic_external_beta_review": false
 }

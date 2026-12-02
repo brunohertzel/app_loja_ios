@@ -121,6 +121,27 @@ for spec in contents.get('images',[]):
                     str(branding/'icon_ios.png'),'--out',str(target/spec['filename'])],
                    check=True,stdout=subprocess.DEVNULL)
 
+# App Store rejects app icons with alpha channels. Keep original PNG if opaque;
+# otherwise convert only that icon to opaque RGB using native sips tools.
+for spec in contents.get('images', []):
+    filename = spec.get('filename')
+    if not filename:
+        continue
+    icon_path = target / filename
+    alpha = subprocess.check_output(['sips', '-g', 'hasAlpha', str(icon_path)], text=True)
+    if re.search(r'hasAlpha:\s*yes', alpha, re.I):
+        jpeg = icon_path.with_suffix('.opaque.jpg')
+        try:
+            subprocess.run(['sips', '-s', 'format', 'jpeg', '-s', 'formatOptions', 'best',
+                            str(icon_path), '--out', str(jpeg)], check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(['sips', '-s', 'format', 'png', str(jpeg), '--out', str(icon_path)],
+                           check=True, stdout=subprocess.DEVNULL)
+        finally:
+            jpeg.unlink(missing_ok=True)
+        alpha = subprocess.check_output(['sips', '-g', 'hasAlpha', str(icon_path)], text=True)
+        if re.search(r'hasAlpha:\s*yes', alpha, re.I):
+            raise SystemExit('Icone App Store ainda possui canal alpha: '+filename)
+
 # Flutter default LaunchScreen usa LaunchImage como imagem nativa.
 launch_set=IOS/'Runner/Assets.xcassets/LaunchImage.imageset'
 launch_set.mkdir(parents=True,exist_ok=True)
@@ -149,6 +170,6 @@ launch=launch.replace('contentMode="center"','contentMode="scaleAspectFit"')
 launch_storyboard.write_text(launch,encoding='utf-8')
 print('Branding nativo iOS aplicado: icone oficial, LaunchScreen e fundo '+brand['primary_color'])
 
-# Build unsigned on Codemagic; local signing is performed separately by the tester.
+# Code signing is configured by xcode-project use-profiles after this script.
 print('iOS configurado:', NAME,'|',BUNDLE,'| iOS >=',VERSION)
 print('Permissions: GPS, Camera, Photos, Face ID | HTTPS required')

@@ -16,3 +16,15 @@ android/key.properties
 android/key.properties
 *.jks
 *.keystore
+
+# Credenciais Apple e arquivos gerados localmente
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.cer
+*.key
+*.pem
+/ios/Pods/
+/ios/.symlinks/
+/tooling/ios_branding_downloads/
