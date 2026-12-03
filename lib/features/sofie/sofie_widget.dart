@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/media/soft_image_cache.dart';
 import '../../core/localization/localized_widgets.dart';
 import '../../core/localization/locale_controller.dart';
@@ -500,6 +501,7 @@ class _SofieChatPanelState extends State<SofieChatPanel> {
                   children: [
                     Expanded(
                       child: TextField(
+                        onTapOutside: dismissKeyboardOnTapOutside,
                         controller: _text,
                         minLines: 1,
                         maxLines: 4,

@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/localization/localized_widgets.dart';
 import '../../core/localization/locale_controller.dart';
 import '../../core/config/platform_info.dart';
@@ -1032,6 +1033,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     children: [
                       Expanded(
                         child: TextField(
+                          onTapOutside: dismissKeyboardOnTapOutside,
                           controller: _couponController,
                           textCapitalization: TextCapitalization.characters,
                           enabled: _couponCode == null,
@@ -1326,6 +1328,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                               if (_needsChange) ...[
                                 const SizedBox(height: 6),
                                 TextField(
+                                  onTapOutside: dismissKeyboardOnTapOutside,
                                   controller: _changeForController,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
@@ -1355,6 +1358,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
             title: 'Observações do pedido',
             icon: Icons.notes_outlined,
             child: TextField(
+              onTapOutside: dismissKeyboardOnTapOutside,
               controller: _notesController,
               minLines: 2,
               maxLines: 4,
@@ -1581,6 +1585,7 @@ class _CardPaymentForm extends StatelessWidget {
       child: Column(
         children: [
           TextField(
+            onTapOutside: dismissKeyboardOnTapOutside,
             controller: numberController,
             keyboardType: TextInputType.number,
             autofillHints: const [AutofillHints.creditCardNumber],
@@ -1592,6 +1597,7 @@ class _CardPaymentForm extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           TextField(
+            onTapOutside: dismissKeyboardOnTapOutside,
             controller: holderController,
             textCapitalization: TextCapitalization.characters,
             autofillHints: const [AutofillHints.creditCardName],
@@ -1604,6 +1610,7 @@ class _CardPaymentForm extends StatelessWidget {
             children: [
               Expanded(
                 child: TextField(
+                  onTapOutside: dismissKeyboardOnTapOutside,
                   controller: expiryController,
                   keyboardType: TextInputType.number,
                   autofillHints: const [AutofillHints.creditCardExpirationDate],
@@ -1620,6 +1627,7 @@ class _CardPaymentForm extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: TextField(
+                  onTapOutside: dismissKeyboardOnTapOutside,
                   controller: cvvController,
                   keyboardType: TextInputType.number,
                   obscureText: true,

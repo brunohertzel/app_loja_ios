@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -382,6 +383,7 @@ class AddressFormState extends State<AddressForm> {
       Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: TextFormField(
+              onTapOutside: dismissKeyboardOnTapOutside,
               controller: _fields[key],
               enabled: widget.enabled && !_lookup,
               maxLength: maxLength,

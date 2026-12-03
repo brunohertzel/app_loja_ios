@@ -23,9 +23,12 @@ with zipfile.ZipFile(ipa) as z:
     info = plistlib.loads(z.read(matches[0]))
     for key, expected in {'CFBundleIdentifier': 'br.com.softsistemas.carnesmerces',
                           'CFBundleShortVersionString': '1.6.49',
-                          'CFBundleVersion': '209'}.items():
+                          'CFBundleVersion': '210'}.items():
         if str(info.get(key)) != expected:
             raise SystemExit(f'{key} incorreto: {info.get(key)}; esperado {expected}')
+    if info.get('UIDeviceFamily') != [1]:
+        raise SystemExit(f'IPA nao e iPhone-only: UIDeviceFamily={info.get("UIDeviceFamily")}')
+    print('UIDeviceFamily=[1] validado no IPA final')
 # ditto preserves the symlinks and permissions of the exported app.
 with tempfile.TemporaryDirectory() as work:
     subprocess.run(['ditto', '-x', '-k', str(ipa), work], check=True)

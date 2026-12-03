@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/localization/localized_widgets.dart';
 import '../../core/localization/locale_controller.dart';
 import 'package:flutter/material.dart';
@@ -150,6 +151,7 @@ class _OrdersPageState extends State<OrdersPage> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       TextField(
+                        onTapOutside: dismissKeyboardOnTapOutside,
                         controller: _search,
                         onChanged: (_) => setState(() {}),
                         decoration: LDecoration(

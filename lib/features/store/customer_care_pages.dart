@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/localization/localized_widgets.dart';
 import '../../core/localization/locale_controller.dart';
 import 'package:flutter/material.dart';
@@ -592,6 +593,7 @@ class _PrivacyPageState extends State<PrivacyPage> {
                   ),
                   const SizedBox(height: 12),
                   TextField(
+                    onTapOutside: dismissKeyboardOnTapOutside,
                     controller: _message,
                     maxLines: 4,
                     maxLength: 4000,
@@ -829,6 +831,7 @@ class _OrderIssuePageState extends State<OrderIssuePage> {
               ),
               const SizedBox(height: 12),
               TextField(
+                onTapOutside: dismissKeyboardOnTapOutside,
                 controller: _description,
                 maxLines: 5,
                 maxLength: 4000,

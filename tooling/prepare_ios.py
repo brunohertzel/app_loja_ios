@@ -34,12 +34,21 @@ if count < 2:
     raise SystemExit(f'Nao foi possivel encontrar bundle identifiers no Xcode project: {count}')
 s = re.sub(r'(?m)^(\s*IPHONEOS_DEPLOYMENT_TARGET\s*=\s*)([^;]+);',
            lambda m:m.group(1)+VERSION+';',s)
+# iPhone-only native target for first App Store release. Xcode generates UIDeviceFamily.
+s, family_count = re.subn(r'(?m)^(\s*TARGETED_DEVICE_FAMILY\s*=\s*)[^;]+;',
+                          lambda m: m.group(1)+'1;', s)
+if family_count < 3:
+    raise SystemExit(f'Configuracoes TARGETED_DEVICE_FAMILY insuficientes: {family_count}')
 project.write_text(s,encoding='utf-8')
+print(f'TARGETED_DEVICE_FAMILY=1 aplicado ({family_count} configuracoes)')
 
 plist_file=IOS/'Runner/Info.plist'
 with plist_file.open('rb') as f: info=plistlib.load(f)
 info['CFBundleDisplayName']=NAME
 info['CFBundleName']=NAME
+# The generated project is no longer a native iPad app.
+info.pop('UIDeviceFamily', None)
+info.pop('UISupportedInterfaceOrientations~ipad', None)
 info['NSLocationWhenInUseUsageDescription']='Sua localização será usada somente quando você solicitar o preenchimento aproximado do endereço de entrega.'
 info['NSCameraUsageDescription']='A câmera é usada para ler códigos de barras e permitir fotos de perfil.'
 info['NSPhotoLibraryUsageDescription']='Permite escolher uma foto de perfil na biblioteca do iPhone.'
@@ -112,6 +121,12 @@ if target.exists(): shutil.rmtree(target)
 shutil.copytree(source,target)
 # 'sips' e ferramenta nativa do macOS; nao exige biblioteca Python externa.
 contents=json.loads((target/'Contents.json').read_text(encoding='utf-8'))
+# Drop iPad-specific icon entries; preserve iPhone and App Store marketing icons.
+for spec in contents.get('images', []):
+    if spec.get('idiom') == 'ipad' and spec.get('filename'):
+        (target/spec['filename']).unlink(missing_ok=True)
+contents['images'] = [spec for spec in contents.get('images', []) if spec.get('idiom') != 'ipad']
+(target/'Contents.json').write_text(json.dumps(contents, indent=2)+'\n', encoding='utf-8')
 for spec in contents.get('images',[]):
     if not spec.get('filename'): continue
     point_size=float(spec['size'].split('x')[0])

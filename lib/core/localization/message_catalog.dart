@@ -14,6 +14,7 @@ class MessageCatalog {
     'Confira a configuração deste produto.': ['Review this product configuration.', 'Revisa la configuración de este producto.'],
     'Departamentos': ['Departments', 'Departamentos'],
     'Dptos': ['Depts', 'Dptos'],
+    'Concluir teclado': ['Done', 'Listo'],
     'Data de nascimento (18+)': ['Date of birth (18+)', 'Fecha de nacimiento (18+)'],
     'Nascimento do responsável (18+)': ['Responsible adult birth date (18+)', 'Fecha de nacimiento del responsable (18+)'],
     'Informe sua data de nascimento': ['Enter your date of birth', 'Introduce tu fecha de nacimiento'],

@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/localization/localized_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -279,6 +280,7 @@ class _RegisterPageState extends State<RegisterPage> {
           if (!widget.isGoogle) ...[
             const SizedBox(height: 10),
             TextField(
+              onTapOutside: dismissKeyboardOnTapOutside,
               controller: _password,
               obscureText: _obscure,
               decoration: LDecoration(
@@ -296,6 +298,7 @@ class _RegisterPageState extends State<RegisterPage> {
             ),
             const SizedBox(height: 10),
             TextField(
+              onTapOutside: dismissKeyboardOnTapOutside,
               controller: _password2,
               obscureText: _obscure,
               decoration: const LDecoration(
@@ -384,6 +387,7 @@ class _RegisterPageState extends State<RegisterPage> {
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: TextField(
+          onTapOutside: dismissKeyboardOnTapOutside,
           controller: controller,
           enabled: enabled && !_loading,
           inputFormatters: controller == _document

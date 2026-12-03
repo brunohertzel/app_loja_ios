@@ -13,6 +13,7 @@ import 'core/models/bootstrap_config.dart';
 import 'core/network/api_client.dart';
 import 'core/storage/secure_session_store.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/keyboard_dismiss.dart';
 import 'core/theme/theme_mode_controller.dart';
 import 'core/version/version_utils.dart';
 import 'features/auth/auth_repository.dart';
@@ -192,6 +193,10 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
         valueListenable: AppThemeModeController.instance,
         builder: (context, themeMode, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const SoftKeyboardScrollBehavior(),
+          builder: (context, child) => IosKeyboardDismissBar(
+            child: child ?? const SizedBox.shrink(),
+          ),
           title: GeneratedAppConfig.appName,
           theme: AppTheme.lightFromHex(primary, secondary),
           darkTheme: AppTheme.darkFromHex(primary, secondary),

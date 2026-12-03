@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/media/soft_image_cache.dart';
 import '../../core/localization/localized_widgets.dart';
 import '../../core/localization/locale_controller.dart';
@@ -1468,6 +1469,7 @@ class _SearchPageState extends State<SearchPage> {
           padding: const EdgeInsets.all(16),
           children: [
             TextField(
+              onTapOutside: dismissKeyboardOnTapOutside,
               controller: _controller,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),

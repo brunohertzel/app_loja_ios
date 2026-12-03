@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/media/soft_image_cache.dart';
 import '../../core/localization/locale_controller.dart';
 import '../../core/localization/localized_widgets.dart';
@@ -696,6 +697,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           ),
           const SizedBox(height: 12),
           TextField(
+            onTapOutside: dismissKeyboardOnTapOutside,
             controller: _observationController,
             maxLines: 3,
             decoration: const LDecoration(
@@ -801,6 +803,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: TextField(
+                onTapOutside: dismissKeyboardOnTapOutside,
                 controller: _numberControllers[o.id],
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -1345,6 +1348,7 @@ class _QuantityCard extends StatelessWidget {
                 SizedBox(
                   width: 100,
                   child: TextField(
+                    onTapOutside: dismissKeyboardOnTapOutside,
                     controller: controller,
                     textAlign: TextAlign.center,
                     keyboardType: TextInputType.numberWithOptions(

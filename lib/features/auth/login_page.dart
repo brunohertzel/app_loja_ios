@@ -1,3 +1,4 @@
+import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/localization/localized_widgets.dart';
 import '../../core/config/platform_info.dart';
 import 'package:flutter/material.dart';
@@ -349,6 +350,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 26),
                       TextField(
+                        onTapOutside: dismissKeyboardOnTapOutside,
                         controller: _identifier,
                         keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.next,
@@ -360,6 +362,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 12),
                       TextField(
+                        onTapOutside: dismissKeyboardOnTapOutside,
                         controller: _password,
                         obscureText: _obscure,
                         textInputAction: TextInputAction.done,
