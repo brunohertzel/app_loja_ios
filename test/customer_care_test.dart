@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soft_ecommerce_mobile/core/device/device_service.dart';
+import 'package:soft_ecommerce_mobile/core/localization/message_catalog.dart';
 import 'package:soft_ecommerce_mobile/core/network/api_client.dart';
 import 'package:soft_ecommerce_mobile/core/storage/secure_session_store.dart';
 import 'package:soft_ecommerce_mobile/features/store/customer_care_pages.dart';
@@ -28,6 +29,56 @@ class CareFakeApi extends ApiClient {
 }
 
 void main() {
+  test('idioma de documentos e link preservam parametros', () async {
+    expect(legalDocumentPath('en-US'), '/account/legal.php?lang=en');
+    expect(legalDocumentPath('es'), '/account/legal.php?lang=es');
+    expect(legalDocumentPath('pt_BR'), '/account/legal.php');
+    expect(legalDocumentPath('fr'), '/account/legal.php');
+    expect(legalLanguageMatches('en_US', 'en'), isTrue);
+    expect(legalLanguageMatches(null, 'es'), isFalse);
+    expect(Uri.parse(localizedLegalUrl('https://example.com/terms?v=2', 'es')).queryParameters,
+        {'v': '2', 'lang': 'es'});
+    final api = CareFakeApi({'/account/legal.php?lang=en': {'documents': [], 'lang': 'en'}});
+    expect((await StoreRepository(api).legalDocuments(language: 'en', authenticated: false))['lang'], 'en');
+    expect(MessageCatalog.translate('Excluir minha conta', 'en'), 'Delete my account');
+    expect(MessageCatalog.translate('Excluir minha conta', 'es'), 'Eliminar mi cuenta');
+  });
+
+  testWidgets('exclusão exige confirmação e registra pelo endpoint existente', (tester) async {
+    final api = CareFakeApi({'POST:/account/privacy.php': {'ok': true, 'request_id': 42}});
+    await tester.pumpWidget(MaterialApp(home: DeleteAccountPage(repository: StoreRepository(api))));
+    final request = find.byKey(const Key('requestAccountDeletion'));
+    await tester.ensureVisible(request);
+    await tester.tap(request);
+    await tester.pumpAndSettle();
+    expect(api.posts, isEmpty);
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(api.posts, isEmpty);
+    await tester.tap(request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar exclusão'));
+    await tester.pumpAndSettle();
+    expect(api.posts.single['path'], '/account/privacy.php');
+    expect(api.posts.single['type'], 'EXCLUSAO');
+    expect(find.text('Solicitação de exclusão registrada.'), findsOneWidget);
+    expect(find.text('Protocolo: 42'), findsOneWidget);
+    expect(request, findsNothing);
+  });
+
+  testWidgets('falha de exclusão não exibe confirmação de sucesso', (tester) async {
+    final api = CareFakeApi({});
+    await tester.pumpWidget(MaterialApp(home: DeleteAccountPage(repository: StoreRepository(api))));
+    final request = find.byKey(const Key('requestAccountDeletion'));
+    await tester.ensureVisible(request);
+    await tester.tap(request);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar exclusão'));
+    await tester.pumpAndSettle();
+    expect(find.text('Solicitação de exclusão registrada.'), findsNothing);
+    expect(find.text('Não foi possível confirmar o registro da solicitação.'), findsOneWidget);
+  });
+
   testWidgets('aceite exige ação explícita e envia a versão exibida',
       (tester) async {
     final api = CareFakeApi({

@@ -2415,6 +2415,14 @@ class _AccountPageState extends State<AccountPage> {
               () => Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) =>
                       AboutAppPage(repository: widget.repository)))),
+          if (widget.bootstrap.customerCareEnabled) ...[
+            _menu(Icons.description_outlined, 'Termos de Uso',
+              () => _openAccountDestination(() => LegalDocumentsPage(
+                repository: widget.repository, readOnly: true, documentType: 'TERMOS_USO'))),
+            _menu(Icons.policy_outlined, 'Política de Privacidade',
+              () => _openAccountDestination(() => LegalDocumentsPage(
+                repository: widget.repository, readOnly: true, documentType: 'POLITICA_PRIVACIDADE'))),
+          ],
           const SizedBox(height: 12),
           if (_logged)
             OutlinedButton.icon(
@@ -2426,6 +2434,16 @@ class _AccountPageState extends State<AccountPage> {
                 onPressed: _checking ? null : _login,
                 icon: const Icon(Icons.login),
                 label: const LText('Entrar')),
+          if (_logged) ...[
+            const SizedBox(height: 8),
+            Card(child: ListTile(
+              key: const Key('deleteAccountMenu'),
+              leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+              title: LText('Excluir minha conta', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              trailing: Icon(Icons.chevron_right, color: Theme.of(context).colorScheme.error),
+              onTap: () => _openAccountDestination(() => DeleteAccountPage(repository: widget.repository)),
+            )),
+          ],
         ]),
       );
 }

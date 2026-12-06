@@ -265,6 +265,7 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
   String? _error;
   List<Map<String, dynamic>> _docs = [];
   bool _needsAcceptance = false;
+  String _documentLanguage = 'pt';
   @override
   void initState() {
     super.initState();
@@ -278,15 +279,17 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
       _checked = false;
     });
     try {
-      final data = widget.registration
-          ? await widget.repository.api.get(
-              '/account/legal.php',
-              authenticated: false,
-            )
-          : await widget.repository.careGet('/account/legal.php');
+      final language = AppLocaleController.instance.value.languageCode;
+      final data = await widget.repository.legalDocuments(
+        language: language, authenticated: !widget.registration,
+      );
       if (mounted)
         setState(() {
-          _docs = listValue(data['documents']);
+          _documentLanguage = language;
+          _docs = listValue(data['documents']).map((doc) => <String, dynamic>{
+            ...doc,
+            'lang': doc['lang'] ?? doc['language'] ?? data['lang'] ?? data['language'],
+          }).toList();
           if (widget.readOnly && widget.documentType != null) {
             _docs =
                 _docs.where((d) => d['type'] == widget.documentType).toList();
@@ -322,6 +325,7 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
     try {
       final result = await widget.repository.carePost('/account/legal.php', {
         'action': 'accept',
+        'lang': _documentLanguage,
         'accept_terms': true,
         'documents': submitted,
       });
@@ -356,7 +360,8 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
       appBar: AppBar(
           title: LText(widget.documentType == 'POLITICA_PRIVACIDADE'
               ? 'Política de Privacidade'
-              : 'Termos e privacidade')),
+              : widget.documentType == 'TERMOS_USO'
+                  ? 'Termos de Uso' : 'Termos e privacidade')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null && _docs.isEmpty
@@ -400,6 +405,12 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
                               LText('Versão ${doc['version'] ?? ''}'),
+                              if (_documentLanguage != 'pt' &&
+                                  !legalLanguageMatches(doc['lang'], _documentLanguage))
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 8),
+                                  child: LText('Tradução indisponível. Exibindo o documento original da loja.'),
+                                ),
                               const SizedBox(height: 12),
                               HtmlWidget(
                                 '${doc['html'] ?? ''}',
@@ -411,7 +422,7 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
                               if ('${doc['url'] ?? ''}'.isNotEmpty)
                                 TextButton(
                                   onPressed: () =>
-                                      openCareLink(context, '${doc['url']}'),
+                                      openCareLink(context, localizedLegalUrl('${doc['url']}', _documentLanguage)),
                                   child: const LText('Abrir documento no site'),
                                 ),
                               if (doc['accepted'] == true)
@@ -462,6 +473,105 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
                       ),
                   ],
                 ),
+    );
+  }
+}
+
+class DeleteAccountPage extends StatefulWidget {
+  const DeleteAccountPage({super.key, required this.repository});
+  final StoreRepository repository;
+
+  @override
+  State<DeleteAccountPage> createState() => _DeleteAccountPageState();
+}
+
+class _DeleteAccountPageState extends State<DeleteAccountPage> {
+  bool _sending = false;
+  bool _submitted = false;
+  String? _protocol;
+  String? _error;
+
+  Future<void> _confirm() async {
+    if (_sending || _submitted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const LText('Confirmar exclusão da conta?'),
+        content: const LText('A exclusão é permanente. Deseja realmente solicitar a exclusão da sua conta e dos dados pessoais?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const LText('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(dialogContext).colorScheme.error, foregroundColor: Theme.of(dialogContext).colorScheme.onError),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const LText('Confirmar exclusão'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || _sending || _submitted) return;
+    setState(() { _sending = true; _error = null; });
+    try {
+      // Reutiliza o contrato existente. Mensagem fixa em português para a loja.
+      final result = await widget.repository.carePost('/account/privacy.php', {
+        'type': 'EXCLUSAO',
+        'message': 'Solicito a exclusão permanente da minha conta e dos meus dados pessoais.',
+      });
+      if (!mounted) return;
+      final request = mapValue(result['request']);
+      final protocol = result['protocol'] ?? result['protocolo'] ?? result['request_id'] ?? request['id'] ?? result['id'];
+      setState(() {
+        _submitted = true;
+        _protocol = protocol?.toString();
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const LText('Excluir minha conta')),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        Icon(_submitted ? Icons.check_circle_outline : Icons.delete_forever_outlined,
+            size: 56, color: _submitted ? colors.primary : colors.error),
+        const SizedBox(height: 16),
+        LText(_submitted ? 'Solicitação de exclusão registrada.' : 'Exclusão permanente da conta',
+          textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 16),
+        const LText('O prazo para conclusão da exclusão é de até 7 dias corridos a partir da solicitação.'),
+        const SizedBox(height: 12),
+        const LText('Após a exclusão, você perderá o acesso à conta e aos dados associados. Registros que precisem ser mantidos por obrigação legal poderão ser preservados.'),
+        const SizedBox(height: 12),
+        if (_submitted) ...[
+          if (_protocol != null && _protocol!.isNotEmpty)
+            LText('Protocolo: $_protocol', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          const LText('Você pode acompanhar a solicitação em Privacidade e meus dados. A loja poderá enviar atualizações ao e-mail cadastrado.'),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const LText('Voltar')),
+        ] else ...[
+          const LText('Não é necessário informar o motivo da exclusão.'),
+          if (_error != null) Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              LText('Não foi possível confirmar o registro da solicitação.', style: TextStyle(color: colors.error)),
+              LText(_error!, style: TextStyle(color: colors.error)),
+            ]),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            key: const Key('requestAccountDeletion'),
+            style: FilledButton.styleFrom(backgroundColor: colors.error, foregroundColor: colors.onError),
+            onPressed: _sending ? null : _confirm,
+            icon: _sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.delete_outline),
+            label: LText(_sending ? 'Enviando...' : 'Solicitar exclusão da conta'),
+          ),
+        ],
+      ]),
     );
   }
 }
@@ -582,6 +692,7 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       labelText: 'Tipo de solicitação',
                     ),
                     items: _types.entries
+                        .where((e) => e.key != 'EXCLUSAO')
                         .map(
                           (e) => DropdownMenuItem(
                               value: e.key, child: LText(e.value)),
@@ -599,10 +710,6 @@ class _PrivacyPageState extends State<PrivacyPage> {
                     maxLength: 4000,
                     decoration: const LDecoration(labelText: 'Sua solicitação'),
                   ),
-                  if (_type == 'EXCLUSAO')
-                    const LText(
-                      'A loja analisará a exclusão da conta e dos dados. Registros que precisem ser mantidos serão informados na resposta.',
-                    ),
                   if (_type == 'REVOGACAO')
                     const LText('Informe qual autorização deseja revogar.'),
                   FilledButton(
