@@ -4,21 +4,6 @@ import 'dart:async';
 import '../auth/auth_repository.dart';
 import 'store_models.dart';
 
-String legalDocumentPath(String language) {
-  final lang = language.toLowerCase().split(RegExp(r'[-_]')).first;
-  return const {'en', 'es'}.contains(lang)
-      ? '/account/legal.php?lang=$lang' : '/account/legal.php';
-}
-
-bool legalLanguageMatches(dynamic value, String language) =>
-    (value?.toString() ?? '').toLowerCase().split(RegExp(r'[-_]')).first == language;
-
-String localizedLegalUrl(String raw, String language) {
-  final uri = Uri.tryParse(raw);
-  if (uri == null || !{'http', 'https'}.contains(uri.scheme)) return raw;
-  return uri.replace(queryParameters: {...uri.queryParameters, 'lang': language}).toString();
-}
-
 class StoreProductsPage {
   const StoreProductsPage({
     required this.products,
@@ -42,22 +27,6 @@ class StoreRepository {
     Map<String, dynamic> payload = const <String, dynamic>{},
   }) => MobileMetaEvents.track(api, event, payload: payload);
 
-
-  Future<Map<String, dynamic>> legalDocuments({
-    required String language, bool authenticated = true,
-  }) async {
-    Future<Map<String, dynamic>> fetch(String path) => authenticated
-        ? careGet(path) : api.get(path, authenticated: false);
-    final path = legalDocumentPath(language);
-    try {
-      return await fetch(path);
-    } on ApiException catch (e) {
-      // Older servers may reject the new optional language parameter.
-      if (path == '/account/legal.php' ||
-          !{400, 422}.contains(e.statusCode)) rethrow;
-      return fetch('/account/legal.php');
-    }
-  }
 
   Future<Map<String, dynamic>> careGet(String path) =>
       _authenticated(() => api.get(path));

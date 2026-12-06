@@ -151,7 +151,7 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
         final status = await StoreRepository(
           _api,
           auth: _auth,
-        ).legalDocuments(language: AppLocaleController.instance.value.languageCode);
+        ).careGet('/account/legal.php');
         if (!mounted) return;
         if (status['needs_acceptance'] == true) {
           setState(() => _state = _AppState.legal);
