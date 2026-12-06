@@ -1,19 +1,19 @@
 {
   "app": "Carnes Mercês",
-  "base_flutter": "1.6.49+209",
+  "base_flutter": "1.6.49+210",
   "target": "iOS assinado / TestFlight interno via App Store Connect",
   "bundle_id": "br.com.softsistemas.carnesmerces",
   "api": "https://loja.carnesmerces.com.br/api/mobile/v1",
   "ios_deployment_target": "15.5",
   "ios_generated_by": "flutter create on Codemagic macOS",
   "build_ready": "Workflow preparado; assinatura, compilacao e upload requerem Codemagic macOS e credenciais validas",
-  "source": "iOS TestFlight 1.6.49+209",
+  "source": "iOS TestFlight 1.6.49+210 (ZIP fornecido)",
   "languages": [
     "pt_BR",
     "en",
     "es"
   ],
-  "version": "1.6.49+210",
+  "version": "1.6.49+213",
   "workflow": "carnes-merces-ios-testflight",
   "integration": "CarnesMerces",
   "automatic_app_store_submission": false,
@@ -21,5 +21,7 @@
   "target_device_family": [
     1
   ],
-  "keyboard": "tap outside, scroll on drag, iOS Done bar"
+  "keyboard": "tap outside, scroll on drag, iOS Done bar",
+  "account_deletion": "Menu Conta; POST /account/privacy.php EXCLUSAO; prazo 7 dias",
+  "legal_documents": "Solicita idioma ativo; tradução HTML depende de publicação na API"
 }

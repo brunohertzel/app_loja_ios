@@ -1,6 +1,22 @@
 // App-owned interface messages. Server catalog and legal documents stay verbatim.
 class MessageCatalog {
   static const Map<String, List<String>> messages = {
+    "Termos de Uso": ["Terms of Use", "Términos de Uso"],
+    "Tradução indisponível. Exibindo o documento original da loja.": ["Translation unavailable. Showing the original store document.", "Traducción no disponible. Se muestra el documento original de la tienda."],
+    "Excluir minha conta": ["Delete my account", "Eliminar mi cuenta"],
+    "Confirmar exclusão da conta?": ["Confirm account deletion?", "¿Confirmar la eliminación de la cuenta?"],
+    "A exclusão é permanente. Deseja realmente solicitar a exclusão da sua conta e dos dados pessoais?": ["Deletion is permanent. Do you really want to request deletion of your account and personal data?", "La eliminación es permanente. ¿Realmente deseas solicitar la eliminación de tu cuenta y tus datos personales?"],
+    "Confirmar exclusão": ["Confirm deletion", "Confirmar eliminación"],
+    "Solicitação de exclusão registrada.": ["Deletion request registered.", "Solicitud de eliminación registrada."],
+    "Exclusão permanente da conta": ["Permanent account deletion", "Eliminación permanente de la cuenta"],
+    "O prazo para conclusão da exclusão é de até 7 dias corridos a partir da solicitação.": ["Deletion will be completed within 7 calendar days of the request.", "La eliminación se completará en un plazo de hasta 7 días naturales desde la solicitud."],
+    "Após a exclusão, você perderá o acesso à conta e aos dados associados. Registros que precisem ser mantidos por obrigação legal poderão ser preservados.": ["After deletion, you will lose access to your account and associated data. Records that must be retained by law may be kept.", "Tras la eliminación, perderás el acceso a tu cuenta y a los datos asociados. Podrán conservarse los registros exigidos por ley."],
+    "Protocolo: {0}": ["Reference number: {0}", "Número de referencia: {0}"],
+    "Você pode acompanhar a solicitação em Privacidade e meus dados. A loja poderá enviar atualizações ao e-mail cadastrado.": ["You can track your request under Privacy and my data. The store may send updates to your registered email address.", "Puedes seguir la solicitud en Privacidad y mis datos. La tienda podrá enviar actualizaciones a tu correo electrónico registrado."],
+    "Não é necessário informar o motivo da exclusão.": ["You do not need to provide a reason for deletion.", "No es necesario indicar el motivo de la eliminación."],
+    "Não foi possível confirmar o registro da solicitação.": ["Could not confirm that the request was registered.", "No se pudo confirmar el registro de la solicitud."],
+    "Solicitar exclusão da conta": ["Request account deletion", "Solicitar eliminación de la cuenta"],
+    "Voltar": ["Back", "Volver"],
     "Privacidade e experiência de compra": ["Privacy and shopping experience", "Privacidad y experiencia de compra"],
     "Os dados essenciais são utilizados para login, segurança, carrinho e pedidos. Você pode utilizar a loja independentemente da sua escolha sobre publicidade.": ["Essential data is used for login, security, cart and orders. You can use the store regardless of your advertising choice.", "Los datos esenciales se utilizan para el inicio de sesión, seguridad, carrito y pedidos. Puede utilizar la tienda independientemente de su elección sobre publicidad."],
     "Com sua autorização, compartilharemos com a Meta informações do dispositivo, endereço IP e eventos de visualização de produtos, pesquisas e carrinho para medir campanhas publicitárias. Se a loja habilitar a correspondência avançada, também poderão ser enviados identificadores de cadastro protegidos por hash.": ["With your permission, we will share device information, IP address and product views, searches and cart events with Meta to measure advertising campaigns. If advanced matching is enabled, hashed account identifiers may also be sent.", "Con su autorización, compartiremos con Meta información del dispositivo, dirección IP y eventos de vistas de productos, búsquedas y carrito para medir campañas publicitarias. Si se habilita la coincidencia avanzada, también pueden enviarse identificadores de registro protegidos mediante hash."],
