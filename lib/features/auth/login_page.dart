@@ -24,6 +24,7 @@ class LoginPage extends StatefulWidget {
     required this.bootstrap,
     required this.onLoggedIn,
     this.autoTryBiometric = false,
+    this.allowBack = false,
   });
 
   final ApiClient api;
@@ -33,6 +34,7 @@ class LoginPage extends StatefulWidget {
   final AppBootstrap bootstrap;
   final VoidCallback onLoggedIn;
   final bool autoTryBiometric;
+  final bool allowBack;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -109,11 +111,15 @@ class _LoginPageState extends State<LoginPage> {
     try {
       final effectiveRemember =
           widget.bootstrap.security.rememberMe && _remember;
-      await widget.auth.login(
+      final result = await widget.auth.login(
         identifier: _identifier.text.trim(),
         password: _password.text,
         rememberMe: effectiveRemember,
       );
+      if (result['approval_required'] == true) {
+        if (mounted) setState(() => _error = result['message']?.toString() ?? 'Aguardando aprovação do cadastro.');
+        return;
+      }
       await widget.auth.event('login_password');
 
       if (effectiveRemember &&
@@ -158,7 +164,7 @@ class _LoginPageState extends State<LoginPage> {
         }
       }
 
-      widget.onLoggedIn();
+      if (mounted) widget.onLoggedIn();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
@@ -182,7 +188,7 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
     if (ok == true && mounted) {
-      widget.onLoggedIn();
+      if (mounted) widget.onLoggedIn();
     }
   }
 
@@ -220,10 +226,14 @@ class _LoginPageState extends State<LoginPage> {
       try {
         final rememberGoogle =
             widget.bootstrap.security.rememberMe ? _remember : true;
-        await widget.auth.googleLogin(
+        final result = await widget.auth.googleLogin(
           idToken: idToken,
           rememberMe: rememberGoogle,
         );
+        if (result['approval_required'] == true) {
+          if (mounted) setState(() => _error = result['message']?.toString() ?? 'Aguardando aprovação do cadastro.');
+          return;
+        }
         await widget.store.setRememberedIdentifier(
           rememberGoogle ? account.email : null,
         );
@@ -302,8 +312,11 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
+      widget.api.sessionEnabled = true;
       await widget.auth.event('login_biometric');
-      widget.onLoggedIn();
+      if (mounted) widget.onLoggedIn();
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -315,7 +328,10 @@ class _LoginPageState extends State<LoginPage> {
         ? null
         : GeneratedAppConfig.logoUrl.trim();
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_loading,
+      child: Scaffold(
+      appBar: widget.allowBack ? AppBar(title: const LText('Entrar')) : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -491,6 +507,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -37,6 +37,17 @@ class StoreRepository {
   StoreRepository(this.api, {this.auth});
   final ApiClient api;
   final AuthRepository? auth;
+  Future<bool> Function()? requestLogin;
+  bool get isGuest => !api.sessionEnabled;
+
+  Future<bool> requireAccount() async {
+    if (requestLogin != null) return requestLogin!();
+    return !isGuest;
+  }
+
+  Future<Map<String, dynamic>> publicGet(String path) => isGuest
+      ? api.get(path, authenticated: false)
+      : _authenticated(() => api.get(path));
 
   Future<void> trackMarketingEvent(String event, {
     Map<String, dynamic> payload = const <String, dynamic>{},
@@ -46,7 +57,7 @@ class StoreRepository {
   Future<Map<String, dynamic>> legalDocuments({
     required String language, bool authenticated = true,
   }) async {
-    Future<Map<String, dynamic>> fetch(String path) => authenticated
+    Future<Map<String, dynamic>> fetch(String path) => authenticated && !isGuest
         ? careGet(path) : api.get(path, authenticated: false);
     final path = legalDocumentPath(language);
     try {
@@ -68,6 +79,7 @@ class StoreRepository {
       _authenticated(() => api.post(path, body));
 
   Future<T> _authenticated<T>(Future<T> Function() action) async {
+    if (isGuest) throw const ApiException('Entre na sua conta', statusCode: 401, code: 'AUTH_REQUIRED');
     try {
       return await action();
     } on ApiException catch (e) {
@@ -89,12 +101,12 @@ class StoreRepository {
     StoreProductSort sort = StoreProductSort.standard,
   }) async {
     final qs = Uri(queryParameters: {'sort': sort.apiValue}).query;
-    final json = await _authenticated(() => api.get('/store/home.php?$qs'));
+    final json = await publicGet('/store/home.php?$qs');
     return StoreHomeData.fromJson(json);
   }
 
   Future<List<StoreCategory>> categories() async {
-    final json = await _authenticated(() => api.get('/store/categories.php'));
+    final json = await publicGet('/store/categories.php');
     final data = json['categories'] ?? json['categorias'] ?? json['data'];
     if (data is! List) return const [];
     return data
@@ -130,7 +142,7 @@ class StoreRepository {
       if (campaignId != null && campaignId > 0) 'campaign_id': '$campaignId',
     };
     final qs = Uri(queryParameters: params).query;
-    final json = await _authenticated(() => api.get('/store/products.php?$qs'));
+    final json = await publicGet('/store/products.php?$qs');
     if (safePage == 1 && query != null && query.trim().isNotEmpty) {
       unawaited(trackMarketingEvent('search_performed',
           payload: {'search_string': query.trim()}));
@@ -438,9 +450,7 @@ class StoreRepository {
     if (code.isEmpty) return null;
     final qs = Uri(queryParameters: <String, String>{'code': code}).query;
     try {
-      final json = await _authenticated(
-        () => api.get('/store/barcode.php?$qs'),
-      );
+      final json = await publicGet('/store/barcode.php?$qs');
       final raw = mapValue(
         json['product'] ?? mapValue(json['data'])['product'],
       );
@@ -455,7 +465,7 @@ class StoreRepository {
 
   Future<StoreProduct> product(String id) async {
     final qs = Uri(queryParameters: <String, String>{'id': id}).query;
-    final json = await _authenticated(() => api.get('/store/product.php?$qs'));
+    final json = await publicGet('/store/product.php?$qs');
     final data = json['product'] ?? json['produto'] ?? json['data'] ?? json;
     if (data is! Map) {
       throw const ApiException(

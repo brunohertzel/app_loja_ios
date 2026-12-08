@@ -87,7 +87,7 @@ class _StoreContactPageState extends State<StoreContactPage> {
   @override
   void initState() {
     super.initState();
-    _future = widget.repository.careGet('/account/contact.php');
+    _future = widget.repository.publicGet('/account/contact.php');
   }
 
   @override
@@ -101,7 +101,7 @@ class _StoreContactPageState extends State<StoreContactPage> {
                 error: snapshot.error,
                 retry: () => setState(
                   () => _future =
-                      widget.repository.careGet('/account/contact.php'),
+                      widget.repository.publicGet('/account/contact.php'),
                 ),
               );
             if (!snapshot.hasData)

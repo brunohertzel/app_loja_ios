@@ -11,6 +11,7 @@ class AppBootstrap {
     required this.sofie,
     required this.features,
     this.customerCareEnabled = false,
+    this.guestCartAllowed = true,
   });
 
   final String moduleVersion;
@@ -24,6 +25,7 @@ class AppBootstrap {
   final SofieConfig sofie;
   final FeatureConfig features;
   final bool customerCareEnabled;
+  final bool guestCartAllowed;
 
   factory AppBootstrap.fromJson(Map<String, dynamic> json) {
     final license = _asMap(json['license']);
@@ -39,6 +41,7 @@ class AppBootstrap {
       sofie: SofieConfig.fromJson(_asMap(json['sofie'])),
       features: FeatureConfig.fromJson(_asMap(json['features'])),
       customerCareEnabled: _asBool(_asMap(json['customer_care'])['enabled']),
+      guestCartAllowed: _guestCartAllowed(json),
     );
   }
 }
@@ -297,7 +300,7 @@ bool _asBool(dynamic value) {
   if (value is bool) return value;
   if (value is num) return value != 0;
   final text = value?.toString().trim().toLowerCase();
-  return text == '1' || text == 'true' || text == 'yes' || text == 'sim';
+  return text == '1' || text == 'true' || text == 'yes' || text == 'sim' || text == 's';
 }
 
 int _asInt(dynamic value, {int fallback = 0}) {
@@ -313,4 +316,10 @@ String _asString(dynamic value, {String fallback = ''}) {
 String? _nullableString(dynamic value) {
   final text = value?.toString().trim() ?? '';
   return text.isEmpty ? null : text;
+}
+
+// Public API field mapped from the existing store setting, not a new setting.
+bool _guestCartAllowed(Map<String, dynamic> json) {
+  final value = _asMap(_asMap(json['features'])['store'])['guest_cart_allowed'];
+  return value == null ? true : _asBool(value);
 }

@@ -292,7 +292,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Future<void> _toggleFavorite() async {
-    if (_changingFavorite) return;
+    if (_changingFavorite || !await widget.repository.requireAccount() || !mounted) return;
     setState(() => _changingFavorite = true);
     try {
       final value = await widget.repository.toggleFavorite(_product.id);
@@ -307,7 +307,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
   }
 
-  bool _addCurrentToCart({bool closePage = true}) {
+  Future<bool> _addCurrentToCart({bool closePage = true}) async {
+    if (!await widget.cart.canModify() || !mounted) return false;
     if (!_product.available || !_product.price.isFinite || _product.price <= 0 || calculateCampaign(_product, _quantityReal).subtotal < 0.005) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LText('Produto indisponível para venda.')));
       return false;
@@ -372,7 +373,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     return true;
   }
 
-  void _addToCart() => _addCurrentToCart();
+  void _addToCart() => unawaited(_addCurrentToCart());
 
   Future<void> _openRecommendation(StoreProduct target) async {
     if (!widget.cart.containsProduct(_product.id) && _product.available) {
@@ -397,7 +398,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         ),
       );
       if (addCurrent == null) return;
-      if (addCurrent && !_addCurrentToCart(closePage: false)) return;
+      if (addCurrent && !await _addCurrentToCart(closePage: false)) return;
     }
     if (!mounted) return;
     await Navigator.of(context).push(

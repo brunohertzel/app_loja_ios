@@ -23,7 +23,7 @@ with zipfile.ZipFile(ipa) as z:
     info = plistlib.loads(z.read(matches[0]))
     for key, expected in {'CFBundleIdentifier': 'br.com.softsistemas.carnesmerces',
                           'CFBundleShortVersionString': '1.6.49',
-                          'CFBundleVersion': '213'}.items():
+                          'CFBundleVersion': '214'}.items():
         if str(info.get(key)) != expected:
             raise SystemExit(f'{key} incorreto: {info.get(key)}; esperado {expected}')
     if info.get('UIDeviceFamily') != [1]:
@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as work:
     if not any(line.startswith(('Authority=Apple Distribution:', 'Authority=iPhone Distribution:'))
                for line in (details.stderr + '\n' + details.stdout).splitlines()):
         raise SystemExit('IPA sem assinatura Apple Distribution reconhecida')
-final = ipa.with_name('Carnes_Merces_1.6.49_213_SIGNED.ipa')
+final = ipa.with_name('Carnes_Merces_1.6.49_214_SIGNED.ipa')
 if ipa != final:
     ipa.rename(final)
 print(f'IPA assinado validado: {final.name}')

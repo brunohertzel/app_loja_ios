@@ -1,6 +1,10 @@
 // App-owned interface messages. Server catalog and legal documents stay verbatim.
 class MessageCatalog {
   static const Map<String, List<String>> messages = {
+    "Olá, visitante!": ["Hello, guest!", "¡Hola, visitante!"],
+    "Entre para montar o carrinho.": ["Sign in to build your cart.", "Inicia sesión para preparar tu carrito."],
+    "Seus produtos permanecem no carrinho.": ["Your products stay in the cart.", "Tus productos permanecen en el carrito."],
+    "Configurações locais": ["Local settings", "Configuración local"],
     "Termos de Uso": ["Terms of Use", "Términos de Uso"],
     "Tradução indisponível. Exibindo o documento original da loja.": ["Translation unavailable. Showing the original store document.", "Traducción no disponible. Se muestra el documento original de la tienda."],
     "Excluir minha conta": ["Delete my account", "Eliminar mi cuenta"],

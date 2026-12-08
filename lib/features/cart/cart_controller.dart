@@ -110,6 +110,9 @@ class CartController extends ChangeNotifier {
   static const _storageKey = 'soft_mobile_cart_v2';
   final Map<String, CartLine> _items = <String, CartLine>{};
   bool _loaded = false;
+  Future<bool> Function()? authorizeModification;
+  Future<bool> canModify() async => authorizeModification == null
+      ? true : await authorizeModification!();
   String? ownerId;
   bool pendingSync = false;
   int revision = 0;

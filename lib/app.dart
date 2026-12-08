@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'core/media/soft_image_cache.dart';
 import 'core/analytics/mobile_meta_events.dart';
 import 'core/localization/localized_widgets.dart';
@@ -18,10 +17,7 @@ import 'core/theme/theme_mode_controller.dart';
 import 'core/version/version_utils.dart';
 import 'features/auth/auth_repository.dart';
 import 'features/auth/biometric_service.dart';
-import 'features/auth/login_page.dart';
 import 'features/store/store_shell.dart';
-import 'features/store/customer_care_pages.dart';
-import 'features/store/store_repository.dart';
 
 class SoftEcommerceApp extends StatefulWidget {
   const SoftEcommerceApp({super.key});
@@ -32,9 +28,6 @@ class SoftEcommerceApp extends StatefulWidget {
 
 enum _AppState {
   loading,
-  authentication,
-  legal,
-  marketingChoice,
   store,
   blocked,
   updateRequired,
@@ -50,13 +43,14 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
   _AppState _state = _AppState.loading;
   AppBootstrap? _bootstrap;
   String? _message;
+  int _shellGeneration = 0;
 
   @override
   void initState() {
     super.initState();
     _store = SecureSessionStore();
     _device = DeviceService(_store);
-    _api = ApiClient(store: _store, device: _device);
+    _api = ApiClient(store: _store, device: _device)..sessionEnabled = false;
     _auth = AuthRepository(api: _api, store: _store, device: _device);
     _biometrics = BiometricService();
     _initialize();
@@ -127,12 +121,10 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
         return;
       }
 
-      // A loja nunca entra em modo autenticado silenciosamente. Primeiro o
-      // cliente confirma sua identidade. Se houver uma sessao persistente e
-      // biometria habilitada, a tela de acesso abre a biometria automaticamente;
-      // caso contrario, pede CPF/CNPJ/e-mail + senha. Depois da confirmacao a
-      // Home da loja e aberta e o checkout nao pede login novamente.
-      _state = _AppState.authentication;
+      // A vitrine sempre abre sem autenticação. A identidade é confirmada
+      // somente quando o cliente escolhe entrar ou usa um recurso protegido.
+      if (!await _store.rememberMe) await _store.clearSession();
+      _state = _AppState.store;
     } on ApiException catch (e) {
       _message = e.message;
       _state = _AppState.blocked;
@@ -142,43 +134,6 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
     } finally {
       if (mounted) setState(() {});
     }
-  }
-
-  Future<void> _authenticated() async {
-    if (!mounted) return;
-    if (_bootstrap?.customerCareEnabled == true) {
-      try {
-        final status = await StoreRepository(
-          _api,
-          auth: _auth,
-        ).legalDocuments(language: AppLocaleController.instance.value.languageCode);
-        if (!mounted) return;
-        if (status['needs_acceptance'] == true) {
-          setState(() => _state = _AppState.legal);
-          return;
-        }
-      } catch (e) {
-        if (mounted)
-          setState(() {
-            _message = 'Não foi possível consultar os termos da loja: $e';
-            _state = _AppState.blocked;
-          });
-        return;
-      }
-    }
-    if (MobileMetaEvents.featureEnabled && !await MobileMetaEvents.hasDecision()) {
-      if (mounted) setState(() => _state = _AppState.marketingChoice);
-      return;
-    }
-    await _enterStore();
-  }
-
-  Future<void> _enterStore() async {
-    if (!mounted) return;
-    setState(() => _state = _AppState.store);
-    await _auth.event('app_open', <String, dynamic>{
-      'package': _device.packageName,
-    });
   }
 
   @override
@@ -210,33 +165,10 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
           ],
           home: switch (_state) {
             _AppState.loading => _LoadingPage(bootstrap: bootstrap),
-            _AppState.authentication => bootstrap == null
-                ? _LoadingPage(bootstrap: bootstrap)
-                : LoginPage(
-                    api: _api,
-                    auth: _auth,
-                    store: _store,
-                    biometrics: _biometrics,
-                    bootstrap: bootstrap,
-                    autoTryBiometric: true,
-                    onLoggedIn: _authenticated,
-                  ),
-            _AppState.legal => LegalDocumentsPage(
-                repository: StoreRepository(_api, auth: _auth),
-                requireAcceptance: true,
-                onAccepted: _authenticated,
-              ),
-            _AppState.marketingChoice => _MarketingChoicePage(
-                onChoice: (accepted) async {
-                  final allowed = await MobileMetaEvents.setConsent(accepted);
-                  // Report the choice without delaying entry for a network failure.
-                  unawaited(MobileMetaEvents.reportDecision(_api, allowed));
-                  await _enterStore();
-                },
-              ),
             _AppState.store => bootstrap == null
                 ? _LoadingPage(bootstrap: bootstrap)
                 : StoreShell(
+                    key: ValueKey(_shellGeneration),
                     api: _api,
                     auth: _auth,
                     store: _store,
@@ -244,7 +176,7 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
                     bootstrap: bootstrap,
                     onLoggedOut: () {
                       if (mounted)
-                        setState(() => _state = _AppState.authentication);
+                        setState(() => _shellGeneration++);
                     },
                   ),
             _AppState.blocked => _MessagePage(
@@ -396,50 +328,3 @@ class _MessagePage extends StatelessWidget {
 }
 
 
-class _MarketingChoicePage extends StatefulWidget {
-  const _MarketingChoicePage({required this.onChoice});
-  final Future<void> Function(bool) onChoice;
-  @override
-  State<_MarketingChoicePage> createState() => _MarketingChoicePageState();
-}
-class _MarketingChoicePageState extends State<_MarketingChoicePage> {
-  bool _busy = false;
-  Future<void> _choose(bool accepted) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try { await widget.onChoice(accepted); }
-    catch (_) {
-      if (mounted) {
-        setState(() => _busy = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: LText('Não foi possível salvar a preferência. Tente novamente.')));
-      }
-    }
-  }
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Icon(Icons.privacy_tip_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 20),
-          Text(tr('Privacidade e experiência de compra'), textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 16),
-          const LText('Os dados essenciais são utilizados para login, segurança, carrinho e pedidos. Você pode utilizar a loja independentemente da sua escolha sobre publicidade.'),
-          const SizedBox(height: 12),
-          const LText('Com sua autorização, compartilharemos com a Meta informações do dispositivo, endereço IP e eventos de visualização de produtos, pesquisas e carrinho para medir campanhas publicitárias. Se a loja habilitar a correspondência avançada, também poderão ser enviados identificadores de cadastro protegidos por hash.'),
-          const SizedBox(height: 12),
-          const LText('A autorização é opcional e pode ser alterada a qualquer momento em Minha Conta.'),
-          const SizedBox(height: 24),
-          OutlinedButton(onPressed: _busy ? null : () => _choose(true),
-            child: const LText('Aceitar e continuar')),
-          const SizedBox(height: 12),
-          OutlinedButton(onPressed: _busy ? null : () => _choose(false),
-            child: const LText('Continuar somente com dados essenciais')),
-        ]),
-      ),
-    ))),
-  );
-}

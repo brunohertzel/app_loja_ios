@@ -32,6 +32,9 @@ class ApiClient {
   final DeviceService device;
   final http.Client _http;
 
+  // A persisted token is not an unlocked session. Public browsing never sends it.
+  bool sessionEnabled = true;
+
   String get baseUrl => AppEnvironment.normalizedApiBaseUrl;
 
   void ensureConfigured() {
@@ -58,7 +61,7 @@ class ApiClient {
     Duration timeout = const Duration(seconds: 25),
   }) async {
     ensureConfigured();
-    final token = authenticated ? await store.accessToken : null;
+    final token = authenticated && sessionEnabled ? await store.accessToken : null;
     try {
       final response = await _http
           .get(Uri.parse('$baseUrl$path'), headers: _headers(token: token))
@@ -87,7 +90,7 @@ class ApiClient {
     Duration timeout = const Duration(seconds: 25),
   }) async {
     ensureConfigured();
-    final token = authenticated ? await store.accessToken : null;
+    final token = authenticated && sessionEnabled ? await store.accessToken : null;
     final payload = <String, dynamic>{...body};
     // Nao depender exclusivamente de Authorization/X-Soft-* no Apache/XAMPP.
     // O backend Mobile aceita estes metadados no JSON como fallback seguro.

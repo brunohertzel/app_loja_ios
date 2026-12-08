@@ -126,7 +126,7 @@ class _AboutAppPageState extends State<AboutAppPage> {
                     onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
                             builder: (_) => LegalDocumentsPage(
-                                repository: widget.repository))),
+                                repository: widget.repository, readOnly: true))),
                     child:
                         const LText('Termos de Uso e Política de Privacidade')),
               ],

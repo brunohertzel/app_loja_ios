@@ -111,6 +111,8 @@ class AuthRepository {
     Map<String, dynamic> json, {
     required bool rememberMe,
   }) async {
+    final access = json['access_token']?.toString() ?? '';
+    if (access.trim().isEmpty) throw const ApiException('Não foi possível iniciar a sessão.');
     final customer = _map(json['customer']);
     await store.bindMarketingAccount(customer['id']?.toString());
     await store.saveSession(
@@ -119,6 +121,7 @@ class AuthRepository {
       rememberMe: rememberMe,
       customerName: customer['name']?.toString(),
     );
+    api.sessionEnabled = true;
   }
 
   Future<bool>? _refreshInFlight;
@@ -145,6 +148,7 @@ class AuthRepository {
             'app_build': device.appBuild,
           },
           authenticated: false);
+      if ((json['access_token']?.toString() ?? '').trim().isEmpty) return false;
       await store.updateTokens(
         accessToken: json['access_token']?.toString() ?? '',
         refreshToken: json['refresh_token']?.toString() ?? '',
@@ -172,6 +176,7 @@ class AuthRepository {
   /// validar silenciosamente a sessao e renovar o token expirado ANTES de
   /// abrir o checkout, sem mandar um cliente ja logado para a tela de login.
   Future<bool> ensureAuthenticated() async {
+    if (!api.sessionEnabled) return false;
     final access = (await store.accessToken)?.trim() ?? '';
     final refreshToken = (await store.refreshToken)?.trim() ?? '';
     if (access.isEmpty && refreshToken.isEmpty) return false;
@@ -235,6 +240,7 @@ class AuthRepository {
             authenticated: false);
       } catch (_) {}
     }
+    api.sessionEnabled = false;
     await store.clearSession();
   }
 

@@ -83,7 +83,7 @@ class MobileMetaEvents {
   static Future<void> track(ApiClient api, String event, {
     Map<String, dynamic> payload = const <String, dynamic>{},
   }) async {
-    if (!_featureEnabled || !await hasConsent()) return;
+    if (!api.sessionEnabled || !_featureEnabled || !await hasConsent()) return;
     const allowed = {'product_viewed', 'search_performed', 'cart_item_added', 'checkout_started'};
     if (!allowed.contains(event)) return;
     try {
