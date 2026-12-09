@@ -1,19 +1,19 @@
 {
   "app": "Carnes Mercês",
-  "base_flutter": "1.6.49+213",
+  "base_flutter": "1.6.49+214",
   "target": "iOS assinado / TestFlight interno via App Store Connect",
   "bundle_id": "br.com.softsistemas.carnesmerces",
   "api": "https://loja.carnesmerces.com.br/api/mobile/v1",
   "ios_deployment_target": "15.5",
   "ios_generated_by": "flutter create on Codemagic macOS",
   "build_ready": "Workflow preparado; assinatura, compilacao e upload requerem Codemagic macOS e credenciais validas",
-  "source": "Build 213 fornecido",
+  "source": "Build 214 fornecido",
   "languages": [
     "pt_BR",
     "en",
     "es"
   ],
-  "version": "1.6.49+214",
+  "version": "1.6.49+215",
   "workflow": "carnes-merces-ios-testflight",
   "integration": "CarnesMerces",
   "automatic_app_store_submission": false,
@@ -26,5 +26,6 @@
   "legal_documents": "Solicita idioma ativo; tradução HTML depende de publicação na API",
   "guest_mode": "Vitrine pública; carrinho local conforme features.store.guest_cart_allowed; checkout autenticado",
   "parameter": "web_loja_config.permitir_carrinho_sem_autenticacao",
-  "validation": "Sem Flutter/macOS neste ambiente; testes adicionados ao Codemagic."
+  "validation": "Sem Flutter/macOS neste ambiente; testes adicionados ao Codemagic.",
+  "address": "Contraste e preferência de entrega; requer endpoint address_default.php"
 }

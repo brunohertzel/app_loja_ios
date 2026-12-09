@@ -351,6 +351,20 @@ class StoreRepository {
     return listValue(json['addresses']);
   }
 
+  Future<String> defaultDeliveryAddress() async {
+    final json = await _authenticated(() => api.post('/address_default.php',
+        <String, dynamic>{'action': 'get'}));
+    return stringValue(json['address_id'], fallback: 'principal');
+  }
+
+  Future<void> setDefaultDeliveryAddress(String id) async {
+    final json = await _authenticated(() => api.post('/address_default.php',
+        <String, dynamic>{'action': 'set', 'address_id': id}));
+    if (json['ok'] != true || stringValue(json['address_id']) != id) {
+      throw const ApiException('Não foi possível salvar a preferência. Tente novamente.');
+    }
+  }
+
   Future<Map<String, dynamic>> addressRules(Map<String, dynamic> address,
           {bool lookupZip = false}) =>
       _authenticated(() => api.post('/profile.php', {

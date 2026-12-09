@@ -6,12 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/network/api_client.dart';
 import '../cart/cart_controller.dart';
 import 'product_detail_page.dart';
 import 'store_models.dart';
 import 'store_repository.dart';
 import 'customer_care_pages.dart';
 import 'address_edit_page.dart';
+import 'delivery_address_style.dart';
 
 enum _OrderFilter { all, pending, inProgress, finished, cancelled }
 
@@ -1432,6 +1434,8 @@ class AddressesPage extends StatefulWidget {
 
 class _AddressesPageState extends State<AddressesPage> {
   bool _loading = true;
+  bool _savingDefault = false;
+  String _defaultId = 'principal';
   String? _error;
   List<Map<String, dynamic>> _addresses = const [];
 
@@ -1449,7 +1453,17 @@ class _AddressesPageState extends State<AddressesPage> {
       });
     try {
       final addresses = await widget.repository.accountAddresses();
-      if (mounted) setState(() => _addresses = addresses);
+      var preferred = preferredDeliveryAddress(addresses);
+      try {
+        preferred = await widget.repository.defaultDeliveryAddress();
+      } on ApiException catch (e) {
+        if (e.isUnauthorized) rethrow;
+        // Old API: keep the address list usable, do not claim a save.
+      }
+      if (mounted) setState(() {
+        _addresses = addresses;
+        _defaultId = preferred;
+      });
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -1465,6 +1479,23 @@ class _AddressesPageState extends State<AddressesPage> {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: LText('Endereço salvo.')));
       await _load();
+    }
+  }
+
+  Future<void> _setDefault(String id) async {
+    if (_savingDefault || id == _defaultId) return;
+    setState(() => _savingDefault = true);
+    try {
+      await widget.repository.setDefaultDeliveryAddress(id);
+      if (!mounted) return;
+      setState(() => _defaultId = id);
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: LText('Endereço padrão salvo.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: LText('$e')));
+    } finally {
+      if (mounted) setState(() => _savingDefault = false);
     }
   }
 
@@ -1493,11 +1524,13 @@ class _AddressesPageState extends State<AddressesPage> {
                               const SizedBox(height: 10),
                           itemBuilder: (_, i) {
                             final address = _addresses[i];
+                            final id = stringValue(address['id']);
+                            final isDefault = id == _defaultId;
                             return Card(
                               child: ListTile(
                                 contentPadding: const EdgeInsets.all(14),
                                 leading: Icon(
-                                  boolValue(address['is_default'])
+                                  isDefault
                                       ? Icons.home
                                       : Icons.location_on_outlined,
                                 ),
@@ -1513,7 +1546,23 @@ class _AddressesPageState extends State<AddressesPage> {
                                     ),
                                   ],
                                 ),
-                                subtitle: LText(_addressLine(address)),
+                                subtitle: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    LText(_addressLine(address)),
+                                    if (isDefault)
+                                      const LText('Endereço padrão')
+                                    else
+                                      TextButton.icon(
+                                        key: ValueKey('defaultAddress:$id'),
+                                        onPressed: _savingDefault || id.isEmpty
+                                            ? null : () => _setDefault(id),
+                                        icon: const Icon(Icons.star_border),
+                                        label: const LText('Definir como padrão'),
+                                      ),
+                                  ],
+                                ),
                                 trailing: IconButton(
                                     tooltip: tr('Editar endereço'),
                                     icon: const Icon(Icons.edit_outlined),

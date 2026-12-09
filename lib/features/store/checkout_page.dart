@@ -15,6 +15,7 @@ import '../../core/network/api_client.dart';
 import '../cart/cart_controller.dart';
 import 'store_models.dart';
 import 'address_edit_page.dart';
+import 'delivery_address_style.dart';
 import 'store_repository.dart';
 import 'product_detail_page.dart';
 
@@ -52,6 +53,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Map<String, dynamic> _data = <String, dynamic>{};
   String _receiptType = 'ENTREGA';
   String _addressId = 'principal';
+  String? _preferredAddressId;
+  bool _addressInitialized = false;
+  bool _savingDefault = false;
   int _giftWrapId = 0;
   String? _paymentId;
   String? _paymentTerm;
@@ -94,13 +98,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
       });
     }
     try {
-      final json = await widget.repository.checkoutPrepare(
+      if (!_addressInitialized) {
+        try {
+          _preferredAddressId = await widget.repository.defaultDeliveryAddress();
+        } on ApiException catch (e) {
+          if (e.isUnauthorized) rethrow;
+          // Older servers: omit address_id and let checkout choose its default.
+        }
+      }
+      var json = await widget.repository.checkoutPrepare(
         widget.cart.checkoutPayload(),
         giftWrapId: _giftWrapId,
-        addressId: _addressId,
+        addressId: _addressInitialized ? _addressId : _preferredAddressId,
         receiptType: _receiptType,
       );
+      if (!_addressInitialized && _preferredAddressId != null &&
+          !listValue(mapValue(json['data'])['addresses']).any((a) =>
+              stringValue(a['id']) == _preferredAddressId && boolValue(a['eligible']))) {
+        // A saved default may be outside the delivery area for this order.
+        // Use the server's eligible fallback without changing the preference.
+        json = await widget.repository.checkoutPrepare(
+          widget.cart.checkoutPayload(), giftWrapId: _giftWrapId,
+          receiptType: _receiptType,
+        );
+      }
       _data = mapValue(json['data']);
+      _preferredAddressId ??= preferredDeliveryAddress(listValue(_data['addresses']));
+      _addressInitialized = true;
       _giftWrapId = numberValue(mapValue(_data['gift_wrap'])['selected_id']).toInt();
       _receiptType = stringValue(
         mapValue(_data['receipt'])['selected'],
@@ -611,6 +635,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
   }
 
+  Future<void> _savePreferredAddress(String id) async {
+    if (_savingDefault) return;
+    setState(() => _savingDefault = true);
+    try {
+      await widget.repository.setDefaultDeliveryAddress(id);
+      if (!mounted) return;
+      setState(() => _preferredAddressId = id);
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: LText('Endereço padrão salvo.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: LText('$e')));
+    } finally {
+      if (mounted) setState(() => _savingDefault = false);
+    }
+  }
+
   Future<void> _showAddressPicker(List<Map<String, dynamic>> addresses) async {
     final selected = await showModalBottomSheet<String>(
       context: context,
@@ -643,6 +684,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     final a = addresses[i];
                     final id = stringValue(a['id']);
                     final eligible = boolValue(a['eligible']);
+                    final colors = DeliveryAddressColors(Theme.of(sheetContext), eligible: eligible);
                     final isSelected = id == _addressId;
                     final message = nullableString(a['validation_message']);
                     final distance = numberValue(
@@ -658,16 +700,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         duration: const Duration(milliseconds: 160),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: eligible
-                              ? const Color(0xFFF0FDF4)
-                              : const Color(0xFFF3F4F6),
+                          color: colors.background,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: isSelected && eligible
                                 ? Theme.of(context).colorScheme.primary
-                                : eligible
-                                    ? const Color(0xFF86EFAC)
-                                    : const Color(0xFFD1D5DB),
+                                : colors.border,
                             width: isSelected ? 2 : 1,
                           ),
                         ),
@@ -676,9 +714,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           children: [
                             Icon(
                               eligible ? Icons.check_circle : Icons.block,
-                              color: eligible
-                                  ? const Color(0xFF15803D)
-                                  : const Color(0xFF9CA3AF),
+                              color: colors.status,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -693,16 +729,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                             a['label'],
                                             fallback: 'Endereço',
                                           ),
-                                          style: const TextStyle(
+                                          style: TextStyle(
+                                            color: colors.foreground,
                                             fontWeight: FontWeight.w900,
                                           ),
                                         ),
                                       ),
                                       if (eligible)
-                                        const LText(
+                                        LText(
                                           'Disponível',
                                           style: TextStyle(
-                                            color: Color(0xFF15803D),
+                                            color: colors.status,
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12,
                                           ),
@@ -711,9 +748,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                         LText(
                                           'Indisponível',
                                           style: TextStyle(
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.onSurfaceVariant,
+                                            color: colors.status,
                                             fontWeight: FontWeight.w800,
                                             fontSize: 12,
                                           ),
@@ -721,12 +756,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                     ],
                                   ),
                                   const SizedBox(height: 4),
-                                  LText(_addressLine(a)),
+                                  LText(_addressLine(a), style: TextStyle(color: colors.foreground)),
+                                  if (id == _preferredAddressId)
+                                    LText('Endereço padrão', style: TextStyle(color: colors.foreground)),
                                   if (distance >= 0) ...[
                                     const SizedBox(height: 4),
                                     LText(
                                       '${distance.toStringAsFixed(2).replaceAll('.', ',')} km',
-                                      style: const TextStyle(
+                                      style: TextStyle(
+                                        color: colors.foreground,
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -739,11 +777,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                       message,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: eligible
-                                            ? const Color(0xFF166534)
-                                            : Theme.of(
-                                                context,
-                                              ).colorScheme.onSurfaceVariant,
+                                        color: colors.status,
                                       ),
                                     ),
                                   ],
@@ -752,7 +786,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             ),
                             IconButton(
                                 tooltip: tr('Editar endereço'),
-                                icon: const Icon(Icons.edit_outlined),
+                                icon: Icon(Icons.edit_outlined, color: colors.foreground),
                                 onPressed: () => Navigator.of(sheetContext)
                                     .pop('__edit:$id')),
                           ],
@@ -828,6 +862,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       freight['ok'],
       fallback: _receiptType == 'RETIRADA',
     );
+    final addressColors = DeliveryAddressColors(Theme.of(context), eligible: freightOk);
     final minimumReached = boolValue(quote['minimum_reached'], fallback: true);
     Map<String, dynamic>? currentAddress;
     for (final address in addresses) {
@@ -886,11 +921,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: freightOk
-                                ? const Color(0xFF86EFAC)
+                                ? addressColors.border
                                 : Theme.of(context).colorScheme.error,
                           ),
                           color: freightOk
-                              ? const Color(0xFFF0FDF4)
+                              ? addressColors.background
                               : Theme.of(
                                   context,
                                 ).colorScheme.errorContainer.withOpacity(.28),
@@ -902,7 +937,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                   ? Icons.check_circle
                                   : Icons.error_outline,
                               color: freightOk
-                                  ? const Color(0xFF15803D)
+                                  ? addressColors.status
                                   : Theme.of(context).colorScheme.error,
                             ),
                             const SizedBox(width: 10),
@@ -935,7 +970,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                       style: TextStyle(
                                         fontSize: 12,
                                         color: freightOk
-                                            ? const Color(0xFF166534)
+                                            ? addressColors.status
                                             : Theme.of(
                                                 context,
                                               ).colorScheme.error,
@@ -966,6 +1001,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         : () => _editDeliveryAddress(currentAddress),
                     icon: const Icon(Icons.edit_outlined),
                     label: const LText('Editar endereço')),
+              if (currentAddress != null && _addressId == stringValue(currentAddress['id']))
+                TextButton.icon(
+                    onPressed: _submitting || _freightLoading || _savingDefault || _addressId == _preferredAddressId
+                        ? null : () => _savePreferredAddress(_addressId),
+                    icon: Icon(_addressId == _preferredAddressId ? Icons.star : Icons.star_border),
+                    label: LText(_addressId == _preferredAddressId ? 'Endereço padrão' : 'Definir como padrão')),
             ]),
           ],
           const SizedBox(height: 10),

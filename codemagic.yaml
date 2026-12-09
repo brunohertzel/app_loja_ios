@@ -3,7 +3,7 @@
 # Upload automatico; sem submissao a revisao externa ou publicacao na App Store.
 workflows:
   carnes-merces-ios-testflight:
-    name: "Carnes Merces - iOS TestFlight 1.6.49 (214)"
+    name: "Carnes Merces - iOS TestFlight 1.6.49 (215)"
     instance_type: mac_mini_m2
     max_build_duration: 60
     integrations:
@@ -30,7 +30,7 @@ workflows:
       - name: Testar GPS, branding, promocoes, carrinho, consentimento, teclado e privacidade
         script: |
           set -eu
-          flutter test test/rev5_gps_city_test.dart test/rev6_ios_branding_test.dart test/cart_options_1647_test.dart test/promotion_meta_1645_test.dart test/marketing_consent_1646_test.dart test/catalog_names_1649_test.dart test/keyboard_dismiss_210_test.dart test/customer_care_test.dart test/guest_store_214_test.dart
+          flutter test test/rev5_gps_city_test.dart test/rev6_ios_branding_test.dart test/cart_options_1647_test.dart test/promotion_meta_1645_test.dart test/marketing_consent_1646_test.dart test/catalog_names_1649_test.dart test/keyboard_dismiss_210_test.dart test/customer_care_test.dart test/guest_store_214_test.dart test/delivery_address_215_test.dart
       - name: Validar fontes Flutter
         script: |
           set -eu
@@ -49,7 +49,7 @@ workflows:
         script: |
           set -eu
           flutter build ipa --release \
-            --build-name=1.6.49 --build-number=214 \
+            --build-name=1.6.49 --build-number=215 \
             --export-options-plist="$HOME/export_options.plist" \
             --dart-define=SOFT_API_BASE_URL="$SOFT_API_BASE_URL"
       - name: Validar IPA assinado e identificadores
