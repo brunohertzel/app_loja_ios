@@ -90,6 +90,11 @@ class _StoreShellState extends State<StoreShell> {
         attribution: widget.bootstrap.features.adsAttribution);
     _repository = StoreRepository(widget.api, auth: widget.auth, vitrine: widget.bootstrap.vitrine);
     _repository.requestLogin = _requireAccount;
+    _repository.openCart = () {
+      if (!mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      setState(() { _index = 3; _visitedTabs.add(3); });
+    };
     _cart = CartController();
     _cart.authorizeModification = () async {
       await _cartInitialization;

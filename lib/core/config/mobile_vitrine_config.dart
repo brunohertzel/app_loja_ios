@@ -20,6 +20,10 @@ class MobileVitrineConfig {
   String get priceMode => legacy ? 'INHERIT' : _get('price_mode', 'INHERIT');
   bool get rotation => !legacy && _bool('rotation', false);
   int get rotationSeconds => (int.tryParse(_get('rotation_seconds', '5')) ?? 5).clamp(2, 30).toInt();
+  bool showCartRecommendations({required bool quick}) =>
+      _bool('recommendations_enabled', true) &&
+      (!quick || _bool('recommendations_quick', true));
+  int get recommendationLimit => (int.tryParse(_get('recommendations_limit', '4')) ?? 4).clamp(1, 8).toInt();
   bool get showCampaigns => legacy || _get('campaigns','inherit') != 'off';
   bool showUnit(String? unit) {
     final u = (unit ?? '').trim().toUpperCase();

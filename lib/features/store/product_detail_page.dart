@@ -1,4 +1,5 @@
 import "vitrine_card_purchase.dart";
+import "cart_recommendations.dart";
 import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/media/soft_image_cache.dart';
 import '../../core/localization/locale_controller.dart';
@@ -22,9 +23,11 @@ class ProductDetailPage extends StatefulWidget {
     required this.cart,
     this.editingLine,
     this.initialQuantity,
+    this.showPostAddSuggestions = true,
   });
   final CartLine? editingLine;
   final double? initialQuantity;
+  final bool showPostAddSuggestions;
   final StoreProduct product;
   final StoreRepository repository;
   final CartController cart;
@@ -36,6 +39,7 @@ class ProductDetailPage extends StatefulWidget {
 class _ProductDetailPageState extends State<ProductDetailPage> {
   late StoreProduct _product;
   bool _loading = false;
+  bool _adding = false;
   String? _error;
   final Set<int> _selectedIds = <int>{};
   final Map<int, TextEditingController> _numberControllers =
@@ -315,6 +319,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Future<bool> _addCurrentToCart({bool closePage = true}) async {
+    if (_adding || !mounted) return false;
+    setState(() => _adding = true);
+    try {
+      return await _addCurrentToCartImpl(closePage: closePage);
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  Future<bool> _addCurrentToCartImpl({required bool closePage}) async {
     if (!await widget.cart.canModify() || !mounted) return false;
     if (!_product.available || !_product.price.isFinite || _product.price <= 0 || calculateCampaign(_product, _quantityReal).subtotal < 0.005) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: LText('Produto indisponível para venda.')));
@@ -371,11 +385,22 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             'quantity': _quantityReal,
           }));
     }
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: LText(editing == null
-          ? 'Produto adicionado ao carrinho.'
-          : 'Produto atualizado no carrinho.'),
-    ));
+    final result = editing == null && closePage && widget.showPostAddSuggestions
+        ? await showCartRecommendations(context, added: _product,
+            cart: widget.cart, repository: widget.repository, quick: false)
+        : AfterCartAddition.noSuggestions;
+    if (!mounted) return true;
+    if (result == AfterCartAddition.openCart) {
+      widget.repository.openCart?.call();
+      return true;
+    }
+    if (result == AfterCartAddition.noSuggestions) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: LText(editing == null
+            ? 'Produto adicionado ao carrinho.'
+            : 'Produto atualizado no carrinho.'),
+      ));
+    }
     if (closePage) Navigator.of(context).pop(true);
     return true;
   }
@@ -751,7 +776,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
               ),
             ),
           ],
-          if (p.recommendations.isNotEmpty) ...[
+          if (widget.showPostAddSuggestions && p.recommendations.isNotEmpty) ...[
             const SizedBox(height: 18),
             _RecommendationsSection(
               products: p.recommendations,
@@ -765,7 +790,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.all(14),
         child: FilledButton.icon(
-          onPressed: p.available && !_loading ? _addToCart : null,
+          onPressed: p.available && !_loading && !_adding ? _addToCart : null,
           icon: const Icon(Icons.add_shopping_cart),
           label: LText(
             p.available

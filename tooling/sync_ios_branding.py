@@ -25,8 +25,8 @@ def get_json(url: str) -> dict:
         'Accept': 'application/json',
         'User-Agent': 'SoftEcommerce-Codemagic-iOS-Branding/1.0',
         'X-Soft-Platform': 'IOS',
-        'X-Soft-App-Version': '1.6.52',
-        'X-Soft-App-Build': '220',
+        'X-Soft-App-Version': '1.6.53',
+        'X-Soft-App-Build': '221',
     })
     with urlopen(req, timeout=30) as resp:
         if resp.status != 200:

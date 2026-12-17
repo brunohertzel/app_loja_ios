@@ -1,0 +1,58 @@
+SOFT ECOMMERCE MOBILE — LEVE TAMBÉM
+Android e iOS: 1.6.53 build 221 | módulo Mobile 1.14.15
+
+INSTALAÇÃO
+1. Faça backup do Soft Licenças, banco, site e projetos, preservando .git,
+   configurações locais, keystore e certificados. Não substitua dados locais.
+2. Atualize o gerador COMPLETO Soft Licenças, gere o módulo Mobile 1.14.15
+   licenciado para o cliente e instale-o pelo gerenciador de módulos. O
+   Marketing Ads 2.1.4 e demais módulos permanecem na versão anterior.
+   Nenhuma alteração nativa no site ou SQL adicional é necessária.
+3. Admin Mobile > Vitrine por plataforma > Leve também após adicionar ao
+   carrinho: Seguir a Experiência da loja Web (padrão), Habilitar neste
+   aplicativo ou Desabilitar neste aplicativo. Android e iOS independentes.
+   Herança usa a configuração nativa da Experiência da loja V105
+   (modal, compra rápida e limite 1–8; sem arquivo, padrão ligado e 4).
+   O parâmetro vale mesmo se a vitrine usa comportamento anterior.
+4. Mobile > Publicação: versão 1.6.53 e build 221 nos dois sistemas.
+   Não force atualização durante homologação.
+5. Aplique os patches sobre os projetos Build 220 (inclui automaticamente
+   a correção do teste privacy_safe_area_220). Ou extraia os completos.
+   Android: C:\app_flutter\carnes_merces_android; execute
+   .\COMPILAR_ANDROID_APK_AAB.cmd. O bootstrap precisa fornecer 1.6.53/221.
+   iOS: preserve .git, envie os arquivos ao Git e compile no Codemagic.
+   Se 221 já tiver sido enviado, use um número superior e atualize também
+   os parâmetros fixos do workflow/validador do IPA.
+6. Teste antes de enviar às lojas.
+
+COMPORTAMENTO
+- Adição por vitrine, campanhas e detalhes: item principal entra primeiro.
+  Sem sugestões disponíveis, sem modal; só a confirmação discreta.
+- Sugestões da API atual, sem duplicar produto de origem, produtos já
+  presentes no carrinho, itens indisponíveis ou sem preço.
+- Modal seguro e rolável com tema do app, fotos em cache, controles
+  circulares de quantidade, preço proporcional conforme regra e botões
+  Continuar comprando / Ir para o carrinho.
+- Compra de sugestão confirma preço, disponibilidade e plano de embalagem
+  no servidor. Produtos sem opções e plano direto válido vão ao carrinho;
+  com opções, preço modificado ou plano ambíguo, abre o produto com a
+  quantidade selecionada. 3 embalagens de 500g = 1,500 KG; nunca 3 KG.
+- Não abre outro modal ao adicionar a partir do próprio modal.
+- Edição de item no carrinho não abre modal promocional.
+- Mantém navegação visitante, consentimento, cache, Google/Meta, eventos
+  e regras comerciais existentes. Nenhuma troca de produto ou adição
+  de sugestão sem ação explícita do cliente.
+- O módulo entrega a configuração efetiva no bootstrap e na home.
+  No módulo antigo, o app usa o padrão ligado; para controlar por
+  plataforma e obter plano seguro nas sugestões, instale o Mobile 1.14.15.
+
+VALIDAÇÃO
+Verificação estática dos arquivos, integridade dos ZIPs, consistência
+dos manifestos, metadados da versão e caminhos dos testes. Testes Flutter
+de filtragem, parâmetro por plataforma, ausência de modal e adição em
+quantidade foram incorporados às baterias Android/Codemagic.
+Não foi possível executar Flutter/Dart, PHP lint, compilação nativa
+ou testes de dispositivo neste ambiente. Os pacotes são fontes, não
+APK/AAB/IPA assinados. Teste em Android e iOS: adição sem sugestões,
+relacionados já no carrinho, produto com opções de 500g, visitante,
+tema escuro, telas pequenas/paisagem, configurações independentes.

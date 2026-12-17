@@ -1,6 +1,9 @@
 // App-owned interface messages. Server catalog and legal documents stay verbatim.
 class MessageCatalog {
   static const Map<String, List<String>> messages = {
+    'Leve também': ['You may also like', 'Lleva también'],
+    'Ir para o carrinho': ['Go to cart', 'Ir al carrito'],
+    'Continuar comprando': ['Continue shopping', 'Seguir comprando'],
     'Endereço padrão': ['Default address', 'Dirección predeterminada'],
     'Definir como padrão': ['Set as default', 'Establecer como predeterminada'],
     'Endereço padrão salvo.': ['Default address saved.', 'Dirección predeterminada guardada.'],

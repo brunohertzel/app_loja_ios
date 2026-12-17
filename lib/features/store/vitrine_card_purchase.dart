@@ -7,6 +7,7 @@ import '../../core/network/api_client.dart';
 import '../cart/cart_controller.dart';
 import 'store_models.dart';
 import 'store_repository.dart';
+import 'cart_recommendations.dart';
 
 /// The fresh server plan and existing option/quantity rules must agree.
 class VitrinePurchaseSelection {
@@ -96,8 +97,17 @@ class _VitrineCardPurchaseState extends State<VitrineCardPurchase>{
         payload:{'product_id':int.tryParse(fresh.id)??0,'quantity':selection.real}));
       if(!mounted)return;
       setState(()=>_count=0);
+      final result = await showCartRecommendations(context, added: fresh,
+        cart: widget.cart, repository: widget.repository, quick: true);
+      if (!mounted) return;
+      if (result == AfterCartAddition.openCart) {
+        widget.repository.openCart?.call();
+        return;
+      }
+      if (result == AfterCartAddition.noSuggestions) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:LText('Produto adicionado ao carrinho.')));
+      }
       widget.onAdded?.call();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:LText('Produto adicionado ao carrinho.')));
     }on ApiException catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:LText(e.message)));
     }catch(_){

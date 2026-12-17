@@ -41,6 +41,7 @@ class StoreRepository {
   final ApiClient api;
   final AuthRepository? auth;
   Future<bool> Function()? requestLogin;
+  void Function()? openCart;
   bool get isGuest => !api.sessionEnabled;
 
   Future<bool> requireAccount() async {
