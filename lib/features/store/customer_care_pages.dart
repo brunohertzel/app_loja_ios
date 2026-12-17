@@ -362,7 +362,9 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
               ? 'Política de Privacidade'
               : widget.documentType == 'TERMOS_USO'
                   ? 'Termos de Uso' : 'Termos e privacidade')),
-      body: _loading
+      body: SafeArea(
+        top: false,
+        child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null && _docs.isEmpty
               ? CareError(error: _error, retry: _load)
@@ -473,6 +475,7 @@ class _LegalDocumentsPageState extends State<LegalDocumentsPage> {
                       ),
                   ],
                 ),
+      ),
     );
   }
 }
@@ -496,6 +499,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const LText('Confirmar exclusão da conta?'),
         content: const LText('A exclusão é permanente. Deseja realmente solicitar a exclusão da sua conta e dos dados pessoais?'),
         actions: [
@@ -535,7 +539,9 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const LText('Excluir minha conta')),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
+      body: SafeArea(
+        top: false,
+        child: ListView(padding: const EdgeInsets.all(20), children: [
         Icon(_submitted ? Icons.check_circle_outline : Icons.delete_forever_outlined,
             size: 56, color: _submitted ? colors.primary : colors.error),
         const SizedBox(height: 16),
@@ -572,6 +578,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
           ),
         ],
       ]),
+      ),
     );
   }
 }
@@ -657,7 +664,9 @@ class _PrivacyPageState extends State<PrivacyPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const LText('Privacidade e meus dados')),
-        body: _loading
+        body: SafeArea(
+        top: false,
+        child: _loading
             ? const Center(child: CircularProgressIndicator())
             : ListView(
                 padding: const EdgeInsets.all(16),
@@ -687,6 +696,7 @@ class _PrivacyPageState extends State<PrivacyPage> {
                       ),
                     ),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _type,
                     decoration: const LDecoration(
                       labelText: 'Tipo de solicitação',
@@ -750,6 +760,7 @@ class _PrivacyPageState extends State<PrivacyPage> {
                   if (_contact.isNotEmpty) StoreContactCard(contact: _contact),
                 ],
               ),
+        ),
       );
 }
 
@@ -833,6 +844,7 @@ class _OrderIssuePageState extends State<OrderIssuePage> {
       final talk = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: LText('Solicitação #$requestId registrada'),
           content: LText(
             raw.isEmpty
@@ -913,6 +925,7 @@ class _OrderIssuePageState extends State<OrderIssuePage> {
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _type,
                 decoration: const LDecoration(labelText: 'Tipo'),
                 items: types
@@ -929,6 +942,7 @@ class _OrderIssuePageState extends State<OrderIssuePage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _reason,
                 decoration: const LDecoration(labelText: 'Motivo'),
                 items: _reasons
@@ -1008,7 +1022,7 @@ class CareError extends StatelessWidget {
   final VoidCallback retry;
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

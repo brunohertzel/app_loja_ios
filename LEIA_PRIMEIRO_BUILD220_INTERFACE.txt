@@ -1,0 +1,35 @@
+SOFT ECOMMERCE MOBILE | HOTFIX INTERFACE GLOBAL | 1.6.52 BUILD 220
+Base: Build 219 (Google Apps, cache de imagens e WebP). Android e iOS.
+O build 220 não altera API, módulo Mobile, Marketing Ads, catálogo, carrinho,
+preços, login, regras de pedido nem a política de consentimento.
+Mudanças:
+- AppSafeViewport no MaterialApp.builder, antes do Navigator: respeita os
+  quatro insets do sistema em todas as rotas Flutter, incluindo overlays.
+  SafeArea consome padding uma vez; as margens de projeto continuam válidas.
+- Barra do sistema com fundo e contraste do tema; reserva dinâmica ao abrir
+  o teclado, preservando o botão Concluir do iOS.
+- Configurações/privacidade (logado e visitante), termos, exclusão e tema
+  protegidos também quando montados isoladamente.
+- Diálogos de texto roláveis, seletores com largura disponível, mensagens
+  longas de erro e aviso em áreas roláveis; seletor de endereço com SafeArea.
+- Mantém Firebase, cache, rotação e preferências da versão anterior.
+Instalação:
+1. Backup do projeto, preservando .git, assinatura, configurações locais.
+2. No painel Mobile, Publicação, defina 1.6.52 e build 220 para cada plataforma
+   que será compilada. Se 220 já tiver sido enviado à loja, escolha build superior
+   e ajuste a configuração correspondente de compilação iOS. Não force update.
+   NÃO é necessário reinstalar os módulos Mobile ou Marketing Ads.
+3. Aplique o PATCH sobre o projeto Build 219 da plataforma; o pacote COMPLETO
+   serve para extração em nova pasta. Android: .\COMPILAR_ANDROID_APK_AAB.cmd
+   iOS: enviar ao Git e compilar com workflow Codemagic.
+4. Homologue todas as telas com navegação Android de três botões e gestos,
+   iOS com indicador inferior, telas pequenas, modo paisagem, teclado aberto,
+   temas claro/escuro, textos grandes e português/inglês/espanhol. Teste também
+   modais, checkout/carrinho, termos, privacidade e exclusão de conta.
+Validação: arquitetura e alterações verificadas estaticamente, código novo
+checado quanto a delimitadores, scripts Python analisados e ZIPs verificados
+por CRC. Testes Flutter de geometria incorporados aos scripts de build, mas
+não foram executados neste ambiente, que não tem Flutter/Dart nem dispositivo.
+A proteção global previne sobreposição por barras do SO nas rotas Flutter;
+cortes intrínsecos de layouts específicos ou interfaces externas precisam de
+homologação em dispositivos. Nenhum APK, AAB ou IPA compilado neste ambiente.

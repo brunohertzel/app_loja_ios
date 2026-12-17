@@ -661,6 +661,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -831,7 +832,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       return Scaffold(
         appBar: AppBar(title: const LText('Finalizar compra')),
         body: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1312,6 +1313,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           paymentTerms.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         DropdownButtonFormField<String>(
+                          isExpanded: true,
                           value: _paymentTerm != null &&
                                   paymentTerms.any(
                                     (e) =>
@@ -1690,6 +1692,7 @@ class _CardPaymentForm extends StatelessWidget {
           const SizedBox(height: 8),
           if (options.isNotEmpty)
             DropdownButtonFormField<int>(
+              isExpanded: true,
               value: effective,
               decoration: const LDecoration(labelText: 'Parcelas'),
               items: options.map((item) {

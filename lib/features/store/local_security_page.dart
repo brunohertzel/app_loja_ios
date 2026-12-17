@@ -251,11 +251,14 @@ class _LocalSecurityPageState extends State<LocalSecurityPage>
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const LText('Configurações e Privacidade')),
-        body: ListView(padding: const EdgeInsets.all(16), children: [
+        body: SafeArea(
+          top: false,
+          child: ListView(padding: const EdgeInsets.all(16), children: [
           Card(
               child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: DropdownButtonFormField<String>(
+                    isExpanded: true,
                     value: AppLocaleController.instance.value.languageCode,
                     decoration: const LDecoration(
                         labelText: 'Idioma', prefixIcon: Icon(Icons.language)),
@@ -355,6 +358,7 @@ class _LocalSecurityPageState extends State<LocalSecurityPage>
                         builder: (_) =>
                             PrivacyPage(repository: widget.repository))))),
           ],
-        ]),
+          ]),
+        ),
       );
 }

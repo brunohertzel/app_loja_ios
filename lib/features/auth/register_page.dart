@@ -162,6 +162,7 @@ class _RegisterPageState extends State<RegisterPage> {
         await showDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
+                    scrollable: true,
                     title: const LText('Cadastro recebido'),
                     content: LText(stringValue(result['message'])),
                     actions: [
@@ -208,6 +209,7 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ),
           DropdownButtonFormField<String>(
+              isExpanded: true,
               value: _accountType,
               decoration: const LDecoration(labelText: 'Tipo de conta'),
               items: const [

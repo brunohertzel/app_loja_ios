@@ -16,6 +16,7 @@ import 'core/network/api_client.dart';
 import 'core/storage/secure_session_store.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/keyboard_dismiss.dart';
+import 'core/widgets/app_safe_viewport.dart';
 import 'core/theme/theme_mode_controller.dart';
 import 'core/version/version_utils.dart';
 import 'features/auth/auth_repository.dart';
@@ -154,8 +155,10 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
         builder: (context, themeMode, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
           scrollBehavior: const SoftKeyboardScrollBehavior(),
-          builder: (context, child) => IosKeyboardDismissBar(
-            child: child ?? const SizedBox.shrink(),
+          builder: (context, child) => AppSafeViewport(
+            child: IosKeyboardDismissBar(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
           title: GeneratedAppConfig.appName,
           theme: AppTheme.lightFromHex(primary, secondary),
@@ -295,7 +298,7 @@ class _MessagePage extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         body: SafeArea(
           child: Center(
-            child: Padding(
+            child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
               child: Card(
                 child: Padding(

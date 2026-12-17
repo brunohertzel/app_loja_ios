@@ -179,7 +179,8 @@ class _VitrineCardPhotoState extends State<VitrineCardPhoto>{
     if(!mounted||ModalRoute.of(context)?.isCurrent==false||!TickerMode.of(context))return false;
     final box=context.findRenderObject();
     if(box is! RenderBox||!box.hasSize)return false;
-    final p=box.localToGlobal(Offset.zero);final screen=MediaQuery.sizeOf(context);
+    final p=box.localToGlobal(Offset.zero);final view=View.of(context);
+    final screen=view.physicalSize / view.devicePixelRatio;
     return p.dy+box.size.height>=0&&p.dy<=screen.height&&p.dx+box.size.width>=0&&p.dx<=screen.width;
   }
   void _warm(){

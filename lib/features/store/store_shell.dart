@@ -347,7 +347,7 @@ class _StoreShellState extends State<StoreShell> {
       ),
       if (!widget.bootstrap.guestCartAllowed && !widget.api.sessionEnabled)
         Scaffold(appBar: AppBar(title: const LText('Carrinho')),
-          body: Center(child: Padding(padding: const EdgeInsets.all(24),
+          body: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const LText('Entre para montar o carrinho.'),
               const SizedBox(height: 12),
@@ -4625,7 +4625,9 @@ class _ThemeSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const LText('Tema')),
-    body: ValueListenableBuilder<ThemeMode>(
+    body: SafeArea(
+      top: false,
+      child: ValueListenableBuilder<ThemeMode>(
       valueListenable: AppThemeModeController.instance,
       builder: (context, mode, _) => ListView(
         padding: const EdgeInsets.all(16),
@@ -4644,6 +4646,7 @@ class _ThemeSettingsPage extends StatelessWidget {
           ])),
         ],
       ),
+      ),
     ),
   );
 }
@@ -4653,7 +4656,9 @@ class _GuestSettingsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const LText('Configurações locais')),
-    body: ValueListenableBuilder<Locale>(
+    body: SafeArea(
+      top: false,
+      child: ValueListenableBuilder<Locale>(
       valueListenable: AppLocaleController.instance,
       builder: (context, locale, _) => ListView(padding: const EdgeInsets.all(16), children: [
         for (final item in const [('pt', 'Português (Brasil)'), ('en', 'English'), ('es', 'Español')])
@@ -4664,6 +4669,7 @@ class _GuestSettingsPage extends StatelessWidget {
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ThemeSettingsPage()))),
         const GoogleConsentTile(),
       ]),
+      ),
     ),
   );
 }

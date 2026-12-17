@@ -308,6 +308,7 @@ class AddressFormState extends State<AddressForm> {
       final apply = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: const LText('Usar endereço aproximado?'),
           content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             LText(preview, translate: false),

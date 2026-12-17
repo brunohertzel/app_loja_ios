@@ -387,6 +387,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       final addCurrent = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: const LText('Antes de continuar'),
           content: LText(
             'Deseja adicionar “${_product.name}” ao carrinho antes de abrir “${target.name}”?',
@@ -791,6 +792,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       return _SectionCard(
         title: title,
         child: DropdownButtonFormField<int>(
+          isExpanded: true,
           value: value,
           decoration: const LDecoration(hintText: 'Selecione...'),
           items: block.options

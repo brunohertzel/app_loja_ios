@@ -487,6 +487,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const LText('Repetir pedido'),
         content: const LText(
           'Os produtos serão consultados novamente com preço e disponibilidade atuais. '
@@ -643,6 +644,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => AlertDialog(
+          scrollable: true,
           title: const LText('Não foi possível repetir'),
           content: LText(
             skipped.isEmpty
@@ -679,6 +681,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: const LText('Pedido colocado no carrinho'),
         content: LText(
           skipped.isEmpty
@@ -1674,7 +1677,7 @@ class _ErrorView extends StatelessWidget {
   final Future<void> Function() retry;
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,

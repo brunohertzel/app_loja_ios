@@ -6,6 +6,7 @@ Future<void> offerGoogleConsent(BuildContext context) async {
   if(!MobileGoogleAnalytics.featureEnabled||await MobileGoogleAnalytics.hasDecision()||!context.mounted)return;
   if(ModalRoute.of(context)?.isCurrent==false)return;
   final accepted=await showDialog<bool>(context:context,builder:(dialog)=>AlertDialog(
+    scrollable: true,
     title:const LText('Medição de campanhas Google'),
     content:const LText('Opcional: permitir ao Google Analytics medir eventos de navegação, carrinho e pedidos. Não é necessário autorizar para navegar ou comprar. Você pode alterar em Configurações e Privacidade.'),
     actions:[

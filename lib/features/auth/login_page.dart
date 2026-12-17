@@ -129,6 +129,7 @@ class _LoginPageState extends State<LoginPage> {
         final enable = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
+            scrollable: true,
             title: const LText('Ativar login por biometria?'),
             content: const LText(
               'A senha nao sera armazenada. A biometria deste aparelho apenas '
