@@ -1,6 +1,6 @@
 {
   "app": "Carnes Mercês",
-  "base_flutter": "1.6.49+214",
+  "base_flutter": "1.6.51+214",
   "target": "iOS assinado / TestFlight interno via App Store Connect",
   "bundle_id": "br.com.softsistemas.carnesmerces",
   "api": "https://loja.carnesmerces.com.br/api/mobile/v1",
@@ -13,7 +13,7 @@
     "en",
     "es"
   ],
-  "version": "1.6.49+215",
+  "version": "1.6.51+218",
   "workflow": "carnes-merces-ios-testflight",
   "integration": "CarnesMerces",
   "automatic_app_store_submission": false,

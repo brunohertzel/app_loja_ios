@@ -1,3 +1,4 @@
+import "vitrine_card_purchase.dart";
 import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/media/soft_image_cache.dart';
 import '../../core/localization/locale_controller.dart';
@@ -20,8 +21,10 @@ class ProductDetailPage extends StatefulWidget {
     required this.repository,
     required this.cart,
     this.editingLine,
+    this.initialQuantity,
   });
   final CartLine? editingLine;
+  final double? initialQuantity;
   final StoreProduct product;
   final StoreRepository repository;
   final CartController cart;
@@ -67,7 +70,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     if (_product.id.isEmpty) return;
     setState(() => _loading = true);
     try {
-      _product = await widget.repository.product(_product.id);
+      final loaded = await widget.repository.product(_product.id);
+      if (!mounted) return;
+      _product = loaded;
       _favorite = _product.favorite;
       _initializeOptions();
     } on ApiException catch (e) {
@@ -121,7 +126,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       _quantityVisual = editing.quantityVisual;
     } else {
       final rules = _product.quantityRules;
-      _quantityVisual = rules?.defaultVisual ?? 1;
+      _quantityVisual = widget.initialQuantity != null && widget.initialQuantity!.isFinite && widget.initialQuantity! > 0
+          ? _quantityRules.normalize(widget.initialQuantity!, hasMultiplier: _quantityOption != null)
+          : rules?.defaultVisual ?? 1;
     }
     _syncQuantityText();
   }
@@ -1116,7 +1123,7 @@ class _RecommendationsSection extends StatelessWidget {
     return _SectionCard(
       title: 'Você também pode gostar',
       child: SizedBox(
-        height: 236,
+        height: repository.vitrine.legacy ? 236 : (repository.vitrine.quantity ? 345 : (repository.vitrine.quick ? 290 : 250)),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: products.length,
@@ -1147,7 +1154,9 @@ class _RecommendationsSection extends StatelessWidget {
                               color: Theme.of(
                                 context,
                               ).colorScheme.surfaceContainerHighest,
-                              child: image == null
+                              child: repository.vitrine.rotation && product.gallery.length > 1
+                                  ? VitrineCardPhoto(product: product, repository: repository)
+                                  : image == null
                                   ? const Icon(Icons.image_outlined, size: 44)
                                   : SoftCachedImage.network(
                                       image,
@@ -1186,7 +1195,7 @@ class _RecommendationsSection extends StatelessWidget {
                           ),
                         LText(
                           product.fractionPrice != null &&
-                                  product.priceDisplayMode.toUpperCase() !=
+                                  repository.vitrine.effectivePriceMode(product.priceDisplayMode, product.fractionPrice) !=
                                       'PRECO_CHEIO'
                               ? _money(product.fractionPrice!)
                               : _money(product.price),
@@ -1196,7 +1205,7 @@ class _RecommendationsSection extends StatelessWidget {
                             fontSize: 16,
                           ),
                         ),
-                        if ((product.fractionLabel ?? '').trim().isNotEmpty &&
+                        if (repository.vitrine.effectivePriceMode(product.priceDisplayMode, product.fractionPrice) != 'PRECO_CHEIO' && (product.fractionLabel ?? '').trim().isNotEmpty &&
                             product.fractionPrice != null)
                           LText(
                             product.fractionLabel!,
@@ -1204,6 +1213,14 @@ class _RecommendationsSection extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
+                        if (repository.vitrine.showUnit(product.unit))
+                          LText(product.unit!, style: Theme.of(context).textTheme.labelSmall),
+                        if (repository.vitrine.quick)
+                          VitrineCardPurchase(key: ValueKey(product.id), product: product,
+                            repository: repository, cart: cart,
+                            openDetails: (quantity) async => (await Navigator.of(context).push<bool>(
+                              MaterialPageRoute(builder: (_) => ProductDetailPage(
+                                product: product, repository: repository, cart: cart, initialQuantity: quantity)))) == true),
                       ],
                     ),
                   ),

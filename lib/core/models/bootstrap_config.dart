@@ -1,3 +1,4 @@
+import "../config/mobile_vitrine_config.dart";
 class AppBootstrap {
   const AppBootstrap({
     required this.moduleVersion,
@@ -12,6 +13,7 @@ class AppBootstrap {
     required this.features,
     this.customerCareEnabled = false,
     this.guestCartAllowed = true,
+    this.vitrine = const MobileVitrineConfig(),
   });
 
   final String moduleVersion;
@@ -26,6 +28,7 @@ class AppBootstrap {
   final FeatureConfig features;
   final bool customerCareEnabled;
   final bool guestCartAllowed;
+  final MobileVitrineConfig vitrine;
 
   factory AppBootstrap.fromJson(Map<String, dynamic> json) {
     final license = _asMap(json['license']);
@@ -42,6 +45,7 @@ class AppBootstrap {
       features: FeatureConfig.fromJson(_asMap(json['features'])),
       customerCareEnabled: _asBool(_asMap(json['customer_care'])['enabled']),
       guestCartAllowed: _guestCartAllowed(json),
+      vitrine: MobileVitrineConfig.fromJson(json["vitrine"]),
     );
   }
 }

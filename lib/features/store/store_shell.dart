@@ -1,3 +1,5 @@
+import "../../core/config/mobile_vitrine_config.dart";
+import "vitrine_card_purchase.dart";
 import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/media/soft_image_cache.dart';
 import '../../core/localization/localized_widgets.dart';
@@ -85,7 +87,7 @@ class _StoreShellState extends State<StoreShell> {
     _index = 2;
     MobileMetaEvents.configure(mobileAds: (PlatformInfo.isAndroid || PlatformInfo.isIOS) && widget.bootstrap.features.marketingEnabled,
         attribution: widget.bootstrap.features.adsAttribution);
-    _repository = StoreRepository(widget.api, auth: widget.auth);
+    _repository = StoreRepository(widget.api, auth: widget.auth, vitrine: widget.bootstrap.vitrine);
     _repository.requestLogin = _requireAccount;
     _cart = CartController();
     _cart.authorizeModification = () async {
@@ -568,7 +570,7 @@ class _OffersPageState extends State<OffersPage> {
       _error = null;
     });
     try {
-      final home = await widget.repository.home();
+      final home = await widget.repository.home(sort: _sortFor(widget.repository.vitrine));
 
       // A aba Ofertas nunca pode ser substituida pela vitrine patrocinada.
       // Consolida todas as fontes promocionais sem perder as ofertas normais.
@@ -938,6 +940,16 @@ class _OffersCampaignFilter extends StatelessWidget {
 
 enum _ProductCardSize { large, medium, small }
 
+_ProductCardSize _cardSizeFor(MobileVitrineConfig cfg) => switch (cfg.cardSize) {
+  'pequeno' => _ProductCardSize.small, 'medio' => _ProductCardSize.medium, _ => _ProductCardSize.large,
+};
+StoreProductSort _sortFor(MobileVitrineConfig cfg) => StoreProductSort.values.firstWhere(
+  (sort) => sort.apiValue == cfg.sort, orElse: () => StoreProductSort.standard);
+double _railHeight(StoreRepository r, double legacy) => r.vitrine.legacy ? legacy :
+  legacy + (r.vitrine.quantity ? 90.0 : (r.vitrine.quick ? 20.0 : 0.0)) +
+    (r.vitrine.values['unit_mode'] == 'nenhuma' ? 0.0 : 18.0);
+
+
 extension _ProductCardSizeX on _ProductCardSize {
   String get storageValue => name;
   String get label => switch (this) {
@@ -997,7 +1009,9 @@ class _StoreHomePageState extends State<StoreHomePage> {
   @override
   void initState() {
     super.initState();
-    _loadCardSize();
+    _cardSize = _cardSizeFor(widget.repository.vitrine);
+    _sort = _sortFor(widget.repository.vitrine);
+    if (widget.repository.vitrine.legacy) _loadCardSize();
     _load();
   }
 
@@ -1035,7 +1049,14 @@ class _StoreHomePageState extends State<StoreHomePage> {
       _error = null;
     });
     try {
-      final data = await widget.repository.home(sort: _sort);
+      final oldConfig = widget.repository.vitrine;
+      var data = await widget.repository.home(sort: _sort);
+      final newConfig = widget.repository.vitrine;
+      if (oldConfig.cardSize != newConfig.cardSize || oldConfig.legacy != newConfig.legacy) _cardSize = _cardSizeFor(newConfig);
+      if (oldConfig.sort != newConfig.sort) {
+        _sort = _sortFor(newConfig);
+        data = await widget.repository.home(sort: _sort);
+      }
       if (!mounted || revision != _catalogRevision) return;
       _data = data;
       _departmentProducts = const {};
@@ -1197,6 +1218,26 @@ class _StoreHomePageState extends State<StoreHomePage> {
           ],
         ),
         actions: [
+          if (!widget.repository.vitrine.legacy && widget.repository.vitrine.filters)
+            PopupMenuButton<String>(
+              tooltip: tr('Ordenar'),
+              icon: const Icon(Icons.tune),
+              onSelected: (value) {
+                if (value.startsWith('size:')) {
+                  _setCardSize(_ProductCardSize.values.firstWhere((v) => 'size:' + v.name == value));
+                } else {
+                  setState(() => _sort = StoreProductSort.values.firstWhere((v) => v.apiValue == value));
+                  _load();
+                }
+              },
+              itemBuilder: (_) => [
+                for (final sort in StoreProductSort.values)
+                  PopupMenuItem(value: sort.apiValue, child: LText(sort.label)),
+                const PopupMenuDivider(),
+                for (final size in _ProductCardSize.values)
+                  PopupMenuItem(value: 'size:' + size.name, child: LText(size.label)),
+              ],
+            ),
           IconButton(
             tooltip: tr('Favoritos'),
             icon: const Icon(Icons.favorite_border_rounded),
@@ -1316,7 +1357,7 @@ class _StoreHomePageState extends State<StoreHomePage> {
                   onSeeAll: widget.onOpenCategories,
                 ),
               ],
-              if (data.sponsoredCampaigns.isNotEmpty) ...[
+              if (widget.repository.vitrine.showCampaigns && data.sponsoredCampaigns.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 _SponsoredCampaignsBlock(
                   campaigns: data.sponsoredCampaigns,
@@ -1324,7 +1365,7 @@ class _StoreHomePageState extends State<StoreHomePage> {
                   cart: widget.cart,
                   onOpenCampaign: widget.onOpenSponsoredCampaign,
                 ),
-              ] else if (data.sponsored.isNotEmpty) ...[
+              ] else if (widget.repository.vitrine.showCampaigns && data.sponsored.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 _SponsoredStrip(
                   products: data.sponsored,
@@ -1466,6 +1507,9 @@ class _SearchPageState extends State<SearchPage> {
   StoreProductSort _sort = StoreProductSort.standard;
 
   @override
+  void initState() { super.initState(); _sort = _sortFor(widget.repository.vitrine); }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -1557,7 +1601,7 @@ class _SearchPageState extends State<SearchPage> {
               const SizedBox(height: 14),
               Align(
                 alignment: Alignment.centerRight,
-                child: _SortMenu(
+                child: !widget.repository.vitrine.filters ? const SizedBox.shrink() : _SortMenu(
                   value: _sort,
                   onChanged: (v) {
                     setState(() => _sort = v);
@@ -1612,6 +1656,7 @@ class _ProductListPageState extends State<ProductListPage> {
   @override
   void initState() {
     super.initState();
+    _sort = _sortFor(widget.repository.vitrine);
     _load();
   }
 
@@ -1683,7 +1728,7 @@ class _ProductListPageState extends State<ProductListPage> {
                       children: [
                         Align(
                           alignment: Alignment.centerRight,
-                          child: _SortMenu(
+                          child: !widget.repository.vitrine.filters ? const SizedBox.shrink() : _SortMenu(
                             value: _sort,
                             onChanged: (v) {
                               setState(() => _sort = v);
@@ -2512,7 +2557,7 @@ class _ProductGrid extends StatelessWidget {
     required this.products,
     required this.repository,
     required this.cart,
-    this.cardSize = _ProductCardSize.large,
+    this.cardSize,
     this.onProductAdded,
     this.onFavoritesChanged,
   });
@@ -2520,14 +2565,15 @@ class _ProductGrid extends StatelessWidget {
   final List<StoreProduct> products;
   final StoreRepository repository;
   final CartController cart;
-  final _ProductCardSize cardSize;
+  final _ProductCardSize? cardSize;
   final VoidCallback? onProductAdded;
   final VoidCallback? onFavoritesChanged;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, constraints) {
-          final cols = switch (cardSize) {
+          final size = cardSize ?? _cardSizeFor(repository.vitrine);
+          final nominalCols = switch (size) {
             _ProductCardSize.large => constraints.maxWidth >= 760 ? 4 : 2,
             _ProductCardSize.medium => constraints.maxWidth >= 760
                 ? 5
@@ -2536,7 +2582,8 @@ class _ProductGrid extends StatelessWidget {
                 ? 6
                 : (constraints.maxWidth >= 520 ? 5 : 4),
           };
-          final gap = switch (cardSize) {
+          final cols = repository.vitrine.quick ? nominalCols.clamp(1, (constraints.maxWidth / 155).floor().clamp(1, 6)).toInt() : nominalCols;
+          final gap = switch (size) {
             _ProductCardSize.large => 10.0,
             _ProductCardSize.medium => 8.0,
             _ProductCardSize.small => 6.0,
@@ -2548,12 +2595,13 @@ class _ProductGrid extends StatelessWidget {
             children: products
                 .map(
                   (p) => SizedBox(
+                    key: ValueKey(p.id),
                     width: width,
                     child: _ProductCard(
                       product: p,
                       repository: repository,
                       cart: cart,
-                      size: cardSize,
+                      size: size,
                       onProductAdded: onProductAdded,
                       onFavoritesChanged: onFavoritesChanged,
                     ),
@@ -2573,6 +2621,7 @@ class _ProductCard extends StatefulWidget {
     required this.cart,
     required this.size,
     this.onProductAdded,
+    this.campaignBorder,
     this.onFavoritesChanged,
   });
   final StoreProduct product;
@@ -2580,6 +2629,7 @@ class _ProductCard extends StatefulWidget {
   final CartController cart;
   final _ProductCardSize size;
   final VoidCallback? onProductAdded;
+  final Color? campaignBorder;
   final VoidCallback? onFavoritesChanged;
 
   @override
@@ -2615,17 +2665,21 @@ class _ProductCardState extends State<_ProductCard> {
     }
   }
 
-  Future<void> _openProduct() async {
+  Future<void> _openProduct() async { await _openProductQuantity(null); }
+
+  Future<bool> _openProductQuantity(double? quantity) async {
     final added = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => ProductDetailPage(
           product: widget.product,
           repository: widget.repository,
           cart: widget.cart,
+          initialQuantity: quantity,
         ),
       ),
     );
     if (added == true) widget.onProductAdded?.call();
+    return added == true;
   }
 
   @override
@@ -2639,13 +2693,13 @@ class _ProductCardState extends State<_ProductCard> {
       _ProductCardSize.medium => .82,
       _ProductCardSize.small => .68,
     };
-    final borderColor = product.isClubVisual
+    final borderColor = widget.campaignBorder ?? (product.isClubVisual
         ? Colors.green.shade700
         : (product.hasOffer
             ? scheme.error
-            : scheme.outlineVariant);
+            : scheme.outlineVariant));
     final padding = 10.0 * scale;
-    final radius = 14.0 * scale;
+    final radius = widget.repository.vitrine.radius(14.0 * scale);
     final nameHeight = switch (widget.size) {
       _ProductCardSize.large => 42.0,
       _ProductCardSize.medium => 36.0,
@@ -2684,7 +2738,9 @@ class _ProductCardState extends State<_ProductCard> {
                           color: scheme.surfaceContainerHighest,
                           borderRadius: BorderRadius.circular(radius),
                         ),
-                        child: product.imageUrl == null
+                        child: widget.repository.vitrine.rotation && product.gallery.length > 1
+                            ? ClipRRect(borderRadius: BorderRadius.circular(radius), child: VitrineCardPhoto(product: product, repository: widget.repository))
+                            : product.imageUrl == null
                             ? Icon(Icons.image_outlined, size: 52 * scale)
                             : ClipRRect(
                                 borderRadius: BorderRadius.circular(radius),
@@ -2788,10 +2844,17 @@ class _ProductCardState extends State<_ProductCard> {
                 height: priceHeight,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: _ProductPrice(product: product, scale: scale),
+                  child: _ProductPrice(product: product, scale: scale, config: widget.repository.vitrine),
                 ),
               ),
               SizedBox(height: 3 * scale),
+              if (!widget.repository.vitrine.legacy && widget.repository.vitrine.values['unit_mode'] != 'nenhuma')
+                SizedBox(height: 16, child: widget.repository.vitrine.showUnit(product.unit)
+                  ? LText(product.unit!, style: Theme.of(context).textTheme.labelSmall) : null),
+              if (widget.repository.vitrine.quick)
+                VitrineCardPurchase(key: ValueKey(product.id), product: product, repository: widget.repository,
+                  cart: widget.cart, openDetails: _openProductQuantity, onAdded: widget.onProductAdded)
+              else if (!widget.repository.vitrine.hidden)
               Align(
                 alignment: Alignment.centerRight,
                 child: IconButton.filledTonal(
@@ -2852,9 +2915,10 @@ class _SkinBadge extends StatelessWidget {
 }
 
 class _ProductPrice extends StatelessWidget {
-  const _ProductPrice({required this.product, this.scale = 1});
+  const _ProductPrice({required this.product, this.scale = 1, this.config = const MobileVitrineConfig()});
   final StoreProduct product;
   final double scale;
+  final MobileVitrineConfig config;
 
   @override
   Widget build(BuildContext context) {
@@ -2885,7 +2949,7 @@ class _ProductPrice extends StatelessWidget {
     // Preço cheio: R$ 49,90   (pequeno)
     // R$ 24,95                (destaque)
     // a cada 500 g            (legenda)
-    if (product.priceDisplayMode == 'CHEIO_E_MENOR' &&
+    if (config.effectivePriceMode(product.priceDisplayMode, product.fractionPrice) == 'CHEIO_E_MENOR' &&
         product.fractionPrice != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2911,7 +2975,7 @@ class _ProductPrice extends StatelessWidget {
         ],
       );
     }
-    if (product.priceDisplayMode == 'PRECO_MENOR' &&
+    if (config.effectivePriceMode(product.priceDisplayMode, product.fractionPrice) == 'PRECO_MENOR' &&
         product.fractionPrice != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3476,13 +3540,16 @@ class _SponsoredCampaignsBlockState extends State<_SponsoredCampaignsBlock> {
                   ),
                   const SizedBox(height: 4),
                   SizedBox(
-                    height: 148,
+                    height: widget.repository.vitrine.legacy ? 148 : _railHeight(widget.repository, 300),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: campaign.products.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 8),
                       itemBuilder: (_, i) {
                         final product = campaign.products[i];
+                        if (!widget.repository.vitrine.legacy) return SizedBox(
+                          width: 156, child: _ProductCard(key: ValueKey(product.id), product: product,
+                            repository: widget.repository, cart: widget.cart, size: _ProductCardSize.medium, campaignBorder: _SponsoredCampaignStyle.of(context, campaign).border));
                         return SizedBox(
                           width: 120,
                           child: Card(
@@ -3621,7 +3688,7 @@ class _SponsoredProductGrid extends StatelessWidget {
                 .map(
                   (p) => SizedBox(
                     width: width,
-                    child: _SponsoredProductCard(
+                    child: !repository.vitrine.legacy ? _ProductCard(key: ValueKey(p.id), product: p, repository: repository, cart: cart, size: _cardSizeFor(repository.vitrine), campaignBorder: _SponsoredCampaignStyle.of(context, campaign).border) : _SponsoredProductCard(
                       product: p,
                       campaign: campaign,
                       repository: repository,
@@ -3768,6 +3835,14 @@ class _SponsoredStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = products.first;
+    if (!repository.vitrine.legacy) return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const LText('Patrocinado'),
+        SizedBox(width: 170, child: _ProductCard(key: ValueKey(p.id), product: p,
+            repository: repository, cart: cart, size: _ProductCardSize.medium)),
+      ],
+    );
     return Card(
       clipBehavior: Clip.antiAlias,
       color: Theme.of(context).colorScheme.tertiaryContainer,
@@ -3885,7 +3960,7 @@ class _HomeHighlightsRail extends StatelessWidget {
           )
         else
           SizedBox(
-            height: 285,
+            height: _railHeight(repository, 285),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: products.length.clamp(0, 12).toInt(),
@@ -3893,6 +3968,7 @@ class _HomeHighlightsRail extends StatelessWidget {
               itemBuilder: (_, i) => SizedBox(
                 width: 152,
                 child: _ProductCard(
+                  key: ValueKey(products[i].id),
                   product: products[i],
                   repository: repository,
                   cart: cart,
@@ -4011,7 +4087,7 @@ class _DepartmentProductsSection extends StatelessWidget {
         const SizedBox(height: 8),
         if (carousel)
           SizedBox(
-            height: 315,
+            height: _railHeight(repository, 315),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: products.length,
@@ -4019,6 +4095,7 @@ class _DepartmentProductsSection extends StatelessWidget {
               itemBuilder: (_, i) => SizedBox(
                 width: 156,
                 child: _ProductCard(
+                  key: ValueKey(products[i].id),
                   product: products[i],
                   repository: repository,
                   cart: cart,
@@ -4509,7 +4586,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
                       products: _products,
                       repository: widget.repository,
                       cart: widget.cart,
-                      cardSize: _ProductCardSize.large,
+                      cardSize: _cardSizeFor(widget.repository.vitrine),
                       onFavoritesChanged: () => unawaited(_load()),
                       onProductAdded: () => ScaffoldMessenger.of(context)
                           .showSnackBar(const SnackBar(content: LText('Carrinho atualizado.'))),

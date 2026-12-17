@@ -1,3 +1,4 @@
+import "../../core/config/mobile_vitrine_config.dart";
 import '../../core/network/api_client.dart';
 import '../../core/analytics/mobile_meta_events.dart';
 import 'dart:async';
@@ -34,7 +35,8 @@ class StoreProductsPage {
 }
 
 class StoreRepository {
-  StoreRepository(this.api, {this.auth});
+  StoreRepository(this.api, {this.auth, this.vitrine = const MobileVitrineConfig()});
+  MobileVitrineConfig vitrine;
   final ApiClient api;
   final AuthRepository? auth;
   Future<bool> Function()? requestLogin;
@@ -102,7 +104,9 @@ class StoreRepository {
   }) async {
     final qs = Uri(queryParameters: {'sort': sort.apiValue}).query;
     final json = await publicGet('/store/home.php?$qs');
-    return StoreHomeData.fromJson(json);
+    final data = StoreHomeData.fromJson(json);
+    if (data.vitrine["card_settings"] is Map) vitrine = MobileVitrineConfig.fromJson(data.vitrine["card_settings"]);
+    return data;
   }
 
   Future<List<StoreCategory>> categories() async {
@@ -475,6 +479,17 @@ class StoreRepository {
       if (e.statusCode == 404) return null;
       rethrow;
     }
+  }
+
+  Future<StoreProduct> productForCard(String id) async {
+    final qs = Uri(queryParameters: <String, String>{'id': id, 'card': '1'}).query;
+    final json = await publicGet('/store/product.php?' + qs);
+    final data = json['product'] ?? json['produto'] ?? json['data'] ?? json;
+    final product = StoreProduct.fromJson(mapValue(data));
+    if (!product.hasValidDescription || product.id != id) {
+      throw const ApiException('Produto não localizado.', code: 'PRODUCT_NOT_FOUND');
+    }
+    return product;
   }
 
   Future<StoreProduct> product(String id) async {

@@ -372,6 +372,7 @@ class StoreProduct {
     this.favorite = false,
     this.step = 1,
     this.gallery = const [],
+    this.cardPurchase = const <String, dynamic>{},
     this.optionBlocks = const [],
     this.quantityRules,
     this.campaign,
@@ -407,6 +408,7 @@ class StoreProduct {
   final bool favorite;
   final double step;
   final List<String> gallery;
+  final Map<String, dynamic> cardPurchase;
   final List<ProductOptionBlock> optionBlocks;
   final QuantityRules? quantityRules;
   final StoreCampaign? campaign;
@@ -494,6 +496,7 @@ class StoreProduct {
       favorite: _b(json['favorite'] ?? json['favorito'], false),
       step: _d(json['step'] ?? json['incremento'] ?? 1, fallback: 1),
       gallery: galleries,
+      cardPurchase: _map(json["card_purchase"]),
       optionBlocks: _list(
         json['option_blocks'] ?? json['opcionais'],
       ).map(ProductOptionBlock.fromJson).toList(),
@@ -540,6 +543,7 @@ class StoreProduct {
         'favorite': favorite,
         'step': step,
         'gallery': gallery,
+        'card_purchase': cardPurchase,
         'option_blocks': optionBlocks.map((e) => e.toJson()).toList(),
         'quantity_rules': quantityRules?.toJson(),
         'campaign': campaign?.toJson(),
