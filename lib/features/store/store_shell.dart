@@ -1,3 +1,4 @@
+import "../../core/analytics/google_consent_widgets.dart";
 import "../../core/config/mobile_vitrine_config.dart";
 import "vitrine_card_purchase.dart";
 import '../../core/widgets/keyboard_dismiss.dart';
@@ -97,6 +98,7 @@ class _StoreShellState extends State<StoreShell> {
     };
     _cart.addListener(_onCartChanged);
     _cartInitialization = _initializeCart();
+    WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) unawaited(offerGoogleConsent(context)); });
     if (widget.api.sessionEnabled) unawaited(_loadAccountPhoto());
   }
 
@@ -3182,6 +3184,7 @@ class _SponsoredHeroVisualState extends State<_SponsoredHeroVisual> {
   final PageController _controller = PageController();
   Timer? _timer;
   int _current = 0;
+  bool _preparing = false;
 
   List<String> get _images {
     final campaign = widget.campaign;
@@ -3225,13 +3228,17 @@ class _SponsoredHeroVisualState extends State<_SponsoredHeroVisual> {
   void _startTimer() {
     _timer?.cancel();
     if (_images.length <= 1) return;
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || !_controller.hasClients || _images.length <= 1) return;
-      _controller.animateToPage(
-        (_current + 1) % _images.length,
-        duration: const Duration(milliseconds: 460),
-        curve: Curves.easeInOutCubic,
-      );
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (!mounted || !_controller.hasClients || _images.length <= 1 || _preparing ||
+          ModalRoute.of(context)?.isCurrent==false || !TickerMode.of(context)) return;
+      _preparing=true;
+      try {
+        final images=_images;final current=_current;final next=(current+1)%images.length;
+        final url=widget.repository.api.resolvePublicUrl(images[next])??images[next];
+        final ok=await SoftImageCache.ready(context,url);
+        if(!mounted||!ok||!_controller.hasClients||current!=_current||_images.join('|')!=images.join('|'))return;
+        await _controller.animateToPage(next,duration:const Duration(milliseconds:460),curve:Curves.easeInOutCubic);
+      } finally {_preparing=false;}
     });
   }
 
@@ -3256,7 +3263,11 @@ class _SponsoredHeroVisualState extends State<_SponsoredHeroVisual> {
             child: PageView.builder(
               controller: _controller,
               itemCount: images.length,
-              onPageChanged: (index) => setState(() => _current = index),
+              onPageChanged: (index) {
+                setState(() => _current = index);
+                if(images.length>1)unawaited(SoftImageCache.warmPublicUrls(
+                  [widget.repository.api.resolvePublicUrl(images[(index+1)%images.length])],maxItems:1));
+              },
               itemBuilder: (_, index) => _SponsoredAssetImage(
                 repository: widget.repository,
                 rawUrls: [images[index]],
@@ -4254,6 +4265,7 @@ class _BannerCarousel extends StatefulWidget {
 class _BannerCarouselState extends State<_BannerCarousel> {
   late final PageController _controller;
   Timer? _timer;
+  bool _preparingBanner = false;
   int _index = 0;
 
   @override
@@ -4275,14 +4287,20 @@ class _BannerCarouselState extends State<_BannerCarousel> {
   void _startTimer() {
     _timer?.cancel();
     if (widget.banners.length <= 1) return;
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || !_controller.hasClients || widget.banners.isEmpty) return;
-      final next = (_index + 1) % widget.banners.length;
-      _controller.animateToPage(
-        next,
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeOutCubic,
-      );
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) async {
+      if (!mounted || !_controller.hasClients || widget.banners.length<=1 || _preparingBanner ||
+          ModalRoute.of(context)?.isCurrent==false || !TickerMode.of(context)) return;
+      _preparingBanner=true;
+      try {
+        final current=_index;final next=(current+1)%widget.banners.length;
+        final raw=widget.banners[next].imageUrl;
+        final url=widget.api.resolvePublicUrl(raw);
+        if(url==null)return;
+        final ok=await SoftImageCache.ready(context,url,cacheWidth:1080);
+        if(!mounted||!ok||!_controller.hasClients||current!=_index||
+          next>=widget.banners.length||widget.banners[next].imageUrl!=raw)return;
+        await _controller.animateToPage(next,duration:const Duration(milliseconds:420),curve:Curves.easeOutCubic);
+      }finally{_preparingBanner=false;}
     });
   }
 
@@ -4307,7 +4325,11 @@ class _BannerCarouselState extends State<_BannerCarousel> {
             child: PageView.builder(
               controller: _controller,
               itemCount: widget.banners.length,
-              onPageChanged: (value) => setState(() => _index = value),
+              onPageChanged: (value) {
+                setState(() => _index = value);
+                if(widget.banners.length>1)unawaited(SoftImageCache.warmPublicUrls(
+                  [widget.api.resolvePublicUrl(widget.banners[(value+1)%widget.banners.length].imageUrl)],maxItems:1));
+              },
               itemBuilder: (_, i) {
                 final banner = widget.banners[i];
                 final resolvedImage = widget.api.resolvePublicUrl(banner.imageUrl);
@@ -4640,6 +4662,7 @@ class _GuestSettingsPage extends StatelessWidget {
             onChanged: (value) { if (value != null) AppLocaleController.instance.setLanguage(value); }),
         ListTile(leading: const Icon(Icons.brightness_6_outlined), title: const LText('Tema'),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const _ThemeSettingsPage()))),
+        const GoogleConsentTile(),
       ]),
     ),
   );

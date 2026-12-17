@@ -1,3 +1,4 @@
+import "../config/google_ads_config.dart";
 import "../config/mobile_vitrine_config.dart";
 class AppBootstrap {
   const AppBootstrap({
@@ -14,6 +15,7 @@ class AppBootstrap {
     this.customerCareEnabled = false,
     this.guestCartAllowed = true,
     this.vitrine = const MobileVitrineConfig(),
+    this.googleAdsApp = const GoogleAdsAppConfig(),
   });
 
   final String moduleVersion;
@@ -29,6 +31,7 @@ class AppBootstrap {
   final bool customerCareEnabled;
   final bool guestCartAllowed;
   final MobileVitrineConfig vitrine;
+  final GoogleAdsAppConfig googleAdsApp;
 
   factory AppBootstrap.fromJson(Map<String, dynamic> json) {
     final license = _asMap(json['license']);
@@ -46,6 +49,7 @@ class AppBootstrap {
       customerCareEnabled: _asBool(_asMap(json['customer_care'])['enabled']),
       guestCartAllowed: _guestCartAllowed(json),
       vitrine: MobileVitrineConfig.fromJson(json["vitrine"]),
+      googleAdsApp: GoogleAdsAppConfig.fromJson(json["google_ads_app"]),
     );
   }
 }

@@ -54,7 +54,15 @@ info['NSCameraUsageDescription']='A câmera é usada para ler códigos de barras
 info['NSPhotoLibraryUsageDescription']='Permite escolher uma foto de perfil na biblioteca do iPhone.'
 info['NSFaceIDUsageDescription']='O Face ID pode proteger seu acesso à conta da loja.'
 info['CFBundleLocalizations']=['pt-BR','en','es']
-info['NSUserTrackingUsageDescription']='Se você permitir, compartilharemos eventos de navegação e compra com a Meta para medir campanhas publicitárias. Você pode continuar usando a loja sem autorizar.'
+info['NSUserTrackingUsageDescription']='Se você permitir, compartilharemos eventos de navegação e compra com a Meta ou o Google para medir campanhas publicitárias. Você pode continuar usando a loja sem autorizar.'
+# SDK collection off by default; fixed FirebaseOptions are produced during branding.
+info['FIREBASE_ANALYTICS_COLLECTION_ENABLED']=False
+info['GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED']=False
+info['GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS_STORAGE']=False
+info['GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE']=False
+info['GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA']=False
+info['GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS']=False
+
 ios_client_id=os.environ.get('SOFT_GOOGLE_IOS_CLIENT_ID','').strip()
 if ios_client_id:
     if not re.fullmatch(r'[A-Za-z0-9-]+\.apps\.googleusercontent\.com',ios_client_id):
@@ -110,6 +118,38 @@ meta=branding/'branding_snapshot.json'
 if not meta.is_file():
     raise SystemExit('Branding nao sincronizado. Execute python3 tooling/sync_ios_branding.py ANTES de prepare_ios.py')
 brand=json.loads(meta.read_text(encoding='utf-8'))
+# Use the same fixed public identity in native resource and Dart options.
+firebase_file=branding/'firebase_public_config.json'
+firebase=json.loads(firebase_file.read_text('utf-8')) if firebase_file.exists() else {}
+firebase_plist=IOS/'Runner/GoogleService-Info.plist'
+if firebase.get('appId'):
+    if firebase.get('packageId')!=BUNDLE:
+        raise SystemExit('Firebase plist pertence a outro bundle.')
+    with firebase_plist.open('wb') as f:
+        plistlib.dump({'PLIST_VERSION':'1','GOOGLE_APP_ID':firebase['appId'],
+            'API_KEY':firebase['apiKey'],'GCM_SENDER_ID':firebase['senderId'],
+            'PROJECT_ID':firebase['projectId'],'BUNDLE_ID':BUNDLE,
+            'IS_ANALYTICS_ENABLED':True,'IS_ADS_ENABLED':False},f)
+else:
+    firebase_plist.unlink(missing_ok=True)
+# CocoaPods installs xcodeproj on Codemagic; use the API rather than fragile pbxproj text patches.
+ruby_code = '''require "xcodeproj"
+p=Xcodeproj::Project.open(ARGV[0])
+g=p.main_group.find_subpath("Runner",false)
+t=p.targets.find{|x|x.name=="Runner"}
+abort("Runner nao encontrado") unless g && t
+refs=g.files.select{|x|x.path=="GoogleService-Info.plist"}
+if ARGV[1]=="1"
+  f=refs.first || g.new_file("GoogleService-Info.plist")
+  t.resources_build_phase.add_file_reference(f,true)
+else
+  refs.each{|f|t.resources_build_phase.files.select{|b|b.file_ref==f}.each(&:remove_from_project);f.remove_from_project}
+end
+p.save
+'''
+if firebase.get('appId') or 'GoogleService-Info.plist' in project.read_text(encoding='utf-8'):
+    subprocess.run(['ruby','-e',ruby_code,str(IOS/'Runner.xcodeproj'),'1' if firebase.get('appId') else '0'],check=True)
+
 for required in ('icon_ios.png','splash.png','logo.png'):
     if not (branding/required).is_file():
         raise SystemExit('Imagem de marca ausente: '+required)

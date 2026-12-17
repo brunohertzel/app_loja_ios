@@ -1,3 +1,4 @@
+import "../../core/analytics/google_consent_widgets.dart";
 import '../../core/localization/localized_widgets.dart';
 import '../../core/localization/locale_controller.dart';
 import 'package:flutter/material.dart';
@@ -325,6 +326,7 @@ class _LocalSecurityPageState extends State<LocalSecurityPage>
                     ? null
                     : () => _toggleNotifications(false),
                 child: const LText('Desativar notificações')),
+          const GoogleConsentTile(),
           if ((PlatformInfo.isAndroid || PlatformInfo.isIOS) && widget.bootstrap.features.marketingEnabled)
             Card(child: SwitchListTile(
               secondary: const Icon(Icons.campaign_outlined),

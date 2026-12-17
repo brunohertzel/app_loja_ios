@@ -1,3 +1,4 @@
+import "../../core/analytics/mobile_google_analytics.dart";
 import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/localization/localized_widgets.dart';
 import '../../core/localization/locale_controller.dart';
@@ -545,6 +546,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
         idempotencyKey: _idempotencyKey,
       );
       final data = mapValue(json['data']);
+      final confirmedOrder = mapValue(data['order']);
+      unawaited(MobileGoogleAnalytics.track('order_created', payload: {
+        'order_id': confirmedOrder['id'], 'value': confirmedOrder['total'],
+      }));
       await widget.cart.removeSelected();
       if (!mounted) return;
       setState(() => _completed = data);

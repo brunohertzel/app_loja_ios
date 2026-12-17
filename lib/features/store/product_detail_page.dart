@@ -943,6 +943,25 @@ class _Gallery extends StatefulWidget {
 
 class _GalleryState extends State<_Gallery> {
   int _current = 0;
+  @override void initState(){
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_warmGallery();});
+  }
+  @override void didUpdateWidget(covariant _Gallery old){
+    super.didUpdateWidget(old);
+    if(old.images.join('|')!=widget.images.join('|')){
+      _current=0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_warmGallery();});
+    }
+  }
+  void _warmGallery(){
+    if(!mounted||widget.images.length<2)return;
+    final urls=[for(final raw in widget.images) widget.repository.api.resolvePublicUrl(raw)??raw];
+    final next=(_current+1)%urls.length;
+    unawaited(SoftImageCache.warmPublicUrls(
+      [urls[next],...urls.skip(1)],maxItems:8));
+  }
+
 
   bool get _hasVideo => (widget.videoUrl ?? '').trim().isNotEmpty;
   int get _count => widget.images.length + (_hasVideo ? 1 : 0);
@@ -989,7 +1008,7 @@ class _GalleryState extends State<_Gallery> {
           aspectRatio: 1.08,
           child: PageView.builder(
             itemCount: _count,
-            onPageChanged: (value) => setState(() => _current = value),
+            onPageChanged: (value) { setState(() => _current = value); _warmGallery(); },
             itemBuilder: (_, i) {
               final isVideo = _hasVideo && i == widget.images.length;
               return Padding(
@@ -1068,6 +1087,8 @@ class _GalleryState extends State<_Gallery> {
                                 ) ??
                                 widget.images[i],
                             fit: BoxFit.contain,
+                            cacheWidth: 1080,
+                            gaplessPlayback: true,
                             errorBuilder: (_, __, ___) => const Icon(
                               Icons.image_not_supported_outlined,
                               size: 70,

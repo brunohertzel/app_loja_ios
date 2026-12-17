@@ -1,0 +1,48 @@
+SOFT ECOMMERCE | 17/12/2026
+Mobile 1.14.14 + Marketing Ads 2.1.4 | apps 1.6.52 build 219
+BASE: projetos Android/iOS do build 218. O patch destina-se exclusivamente a esses projetos.
+1. Faça backup do gerador Soft Licenças, banco, site e projetos. Preserve configuração e assinatura.
+2. Substitua o gerador pelo pacote completo (preserve arquivos de configuração locais e dados).
+   Gere e instale MÓDULOS licenciados em cada cliente: Mobile 1.14.14 e Marketing Ads 2.1.4.
+   Não substitua a loja inteira. Os demais módulos do gerador permanecem na base anterior.
+3. Para Google Ads: no Firebase crie/use um projeto por cliente, com Google Analytics ativado.
+   Cadastre os apps Android e iOS com o Package ID / Bundle ID exatos do módulo Mobile.
+   Baixe google-services.json e GoogleService-Info.plist públicos desses apps.
+   NÃO use JSON de conta de serviço nem chaves privadas.
+   Em Marketing Ads > Google Apps, importe o arquivo de cada plataforma.
+   Ative a plataforma desejada e as permissões de anúncios/atribuição do Mobile.
+   Vincule o projeto GA4 ao Google Ads, importe as ações desejadas e use DebugView para validar.
+   Eventos: view_item, add_to_cart, begin_checkout, sign_up, order_created.
+   order_created = pedido registrado com sucesso, não comprova pagamento. Não o duplique
+   como purchase. A deduplicação local é limitada e não é garantia de exatamente uma entrega.
+   Consentimento Google independente do Meta; iOS solicita ATT para habilitar medição.
+   O app não exige consentimento para navegar ou comprar. Não envia dados de pagamento,
+   texto de busca ou identificação de cliente pelo código de eventos.
+   Se não configurar Firebase, o SDK fica sem identidade configurada e não coleta pelo app.
+   É necessário compilar uma vez com os arquivos públicos corretos. Alteração da identidade
+   Firebase requer novo build; somente a ativação pode ser alterada sem recompilar, no próximo
+   bootstrap da sessão. Nunca envie dados de outro cliente para o projeto Firebase anterior.
+4. Fotos: o app mantém cache em disco (7 dias de inatividade, até 350 arquivos) e usa fila de
+   pré-carga com 2 downloads em paralelo, até 48 pendências. Enquanto está aberto, antecipa
+   imagens próximas; não roda um serviço de download com o aplicativo fechado.
+   Na rotação de cards e banners automáticos, troca só depois de decodificar a próxima foto.
+   Em caso de falha conserva a foto atual. O detalhe antecipa fotos vizinhas.
+   Mobile API usa WebP de tamanhos apropriados já gerados pelo Otimizador WebP nativo.
+   Quando não houver variante apropriada, preserva o original; jamais converte durante o request.
+   Ative e rode o Otimizador WebP nativo se necessário. Não há reconstrução de catálogo no request.
+5. Em Mobile > Publicação, ajuste 1.6.52 / build 219 (ou superior se já enviado às lojas).
+   Não force a atualização mínima enquanto estiver homologando.
+   Android: extraia ou aplique o patch no projeto C:\app_flutter\carnes_merces_android.
+   Preserve o keystore original e execute .\COMPILAR_ANDROID_APK_AAB.cmd.
+   iOS: aplique o patch no projeto 218 ou use o completo, mantenha .git local e envie ao
+   Git/Codemagic. Só envie para avaliação após TestFlight. Revise as declarações de privacidade
+   do Google Play e App Store antes de publicação quando ativar o Firebase.
+6. Homologação: visite vitrine e campanhas com rede lenta; confirme segunda passagem com cache,
+   não haver quadro branco na rotação automática, foto com falha preserva anterior, confira
+   memória, qualidade das imagens no detalhe, tema escuro, visitante e compra. Teste login,
+   embalagem e qty do build 218. Teste Firebase com consentimento negado, aceito e revogado,
+   separado de Meta, DebugView e criação de pedido. Verifique a atribuição real em cada SO.
+VALIDAÇÃO: verificação estática de integridade e arquivos, manifesto e CRC dos ZIPs.
+Não executados Flutter test/analyze, PHP lint, compilação, instalação no servidor ou
+teste de Firebase/dispositivo, porque as ferramentas e credenciais não estão disponíveis
+neste ambiente. Os scripts de compilação incluem os novos testes automatizados.

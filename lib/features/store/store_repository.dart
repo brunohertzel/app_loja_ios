@@ -1,3 +1,4 @@
+import "../../core/analytics/mobile_google_analytics.dart";
 import "../../core/config/mobile_vitrine_config.dart";
 import '../../core/network/api_client.dart';
 import '../../core/analytics/mobile_meta_events.dart';
@@ -53,7 +54,11 @@ class StoreRepository {
 
   Future<void> trackMarketingEvent(String event, {
     Map<String, dynamic> payload = const <String, dynamic>{},
-  }) => MobileMetaEvents.track(api, event, payload: payload);
+  }) {
+    // Google supports consenting visitors; Meta keeps its existing authenticated flow.
+    unawaited(MobileGoogleAnalytics.track(event, payload: payload));
+    return MobileMetaEvents.track(api, event, payload: payload);
+  }
 
 
   Future<Map<String, dynamic>> legalDocuments({

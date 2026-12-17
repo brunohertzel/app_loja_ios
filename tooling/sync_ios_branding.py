@@ -25,8 +25,8 @@ def get_json(url: str) -> dict:
         'Accept': 'application/json',
         'User-Agent': 'SoftEcommerce-Codemagic-iOS-Branding/1.0',
         'X-Soft-Platform': 'IOS',
-        'X-Soft-App-Version': '1.6.49',
-        'X-Soft-App-Build': '215',
+        'X-Soft-App-Version': '1.6.52',
+        'X-Soft-App-Build': '219',
     })
     with urlopen(req, timeout=30) as resp:
         if resp.status != 200:
@@ -126,6 +126,31 @@ def main() -> None:
     if ios_id and not web_id:
         raise SystemExit('Google Web Client ID nao configurado no modulo Mobile')
     update_generated_app_config(app, data.get('security') or {})
+    ga=data.get('google_ads_app') or {}
+    values={'appId':'','projectId':'','apiKey':'','senderId':'','packageId':''}
+    if ga.get('configured') is True:
+        package=str(app.get('package_id') or '')
+        sender=str(ga.get('sender_id') or '')
+        if (not package or ga.get('package_id')!=package or
+            not re.fullmatch(r'[0-9]{5,25}',sender) or
+            not re.fullmatch(r'1:'+sender+r':ios:[a-fA-F0-9]{8,64}',str(ga.get('app_id',''))) or
+            not re.fullmatch(r'[a-z][a-z0-9-]{3,62}',str(ga.get('project_id',''))) or
+            not re.fullmatch(r'AIza[A-Za-z0-9_-]{25,65}',str(ga.get('api_key','')))):
+            raise SystemExit('Configuracao Firebase iOS invalida ou de outro aplicativo')
+        # This specific project uses the current Codemagic bundle.
+        if package!='br.com.softsistemas.carnesmerces':
+            raise SystemExit('Bundle Firebase nao corresponde ao projeto Carnes Merces.')
+        values=dict(appId=ga['app_id'],projectId=ga['project_id'],apiKey=ga['api_key'],
+            senderId=sender,packageId=package)
+    ga_file=ROOT/'lib/core/config/google_ads_config.dart'
+    src=ga_file.read_text(encoding='utf-8')
+    for k,v in values.items():
+        src,n=re.subn(r"(static const "+k+r" = )'[^']*';",
+                     lambda m:m.group(1)+"'"+v+"';",src,count=1)
+        if n!=1:raise SystemExit('Modelo Firebase Dart invalido')
+    ga_file.write_text(src,encoding='utf-8')
+    (cached/'firebase_public_config.json').write_text(json.dumps(values)+'\n',encoding='utf-8')
+
     snapshot={k:app.get(k) for k in ('name','primary_color','secondary_color','logo_url','splash_url','icon_ios_url','theme_default')}
     (cached/'branding_snapshot.json').write_text(json.dumps(snapshot,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print('Branding sincronizado: '+str(app['name'])+' '+str(app['primary_color'])+' / '+str(app['secondary_color']))

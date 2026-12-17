@@ -156,28 +156,63 @@ class VitrineCardPhoto extends StatefulWidget{
   @override State<VitrineCardPhoto> createState()=>_VitrineCardPhotoState();
 }
 class _VitrineCardPhotoState extends State<VitrineCardPhoto>{
-  Timer? _timer;int _index=0;
+  Timer? _timer;
+  int _index=0, _attempt=0, _revision=0;
+  bool _busy=false,_warmed=false;
   List<String> get _urls=>{if(widget.product.imageUrl!=null)widget.product.imageUrl!,
     if(widget.repository.vitrine.rotation)...widget.product.gallery}.toList();
-  @override void initState(){super.initState();_start();}
-  @override void didUpdateWidget(covariant VitrineCardPhoto old){super.didUpdateWidget(old);if(old.product.id!=widget.product.id||_index>=_urls.length)_index=0;_start();}
+  String _resolve(String raw)=>widget.repository.api.resolvePublicUrl(raw)??raw;
+  @override void initState(){super.initState();_start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {if(mounted)_warm();});
+  }
+  @override void didUpdateWidget(covariant VitrineCardPhoto old){
+    super.didUpdateWidget(old);
+    final changed=old.product.id!=widget.product.id||
+      old.product.imageUrl!=widget.product.imageUrl||
+      old.product.gallery.join('|')!=widget.product.gallery.join('|');
+    if(changed||_index>=_urls.length){
+      _revision++;_index=0;_attempt=0;_busy=false;_warmed=false;
+    }
+    _start();
+  }
+  bool _visible(){
+    if(!mounted||ModalRoute.of(context)?.isCurrent==false||!TickerMode.of(context))return false;
+    final box=context.findRenderObject();
+    if(box is! RenderBox||!box.hasSize)return false;
+    final p=box.localToGlobal(Offset.zero);final screen=MediaQuery.sizeOf(context);
+    return p.dy+box.size.height>=0&&p.dy<=screen.height&&p.dx+box.size.width>=0&&p.dx<=screen.width;
+  }
+  void _warm(){
+    if(_warmed||!_visible()||_urls.length<2)return;
+    _warmed=true;
+    // Disk cache only, at most the configured gallery (no catalog-wide fanout).
+    unawaited(SoftImageCache.warmPublicUrls(_urls.skip(1).map(_resolve),maxItems:7));
+  }
+  Future<void> _advance()async{
+    if(_busy||!_visible()||MediaQuery.of(context).disableAnimations)return;
+    _warm();
+    final list=_urls;if(list.length<2)return;
+    final next=(_attempt+1)%list.length;_attempt=next;
+    if(next==_index)return;
+    final rev=_revision;_busy=true;
+    try{
+      final url=_resolve(list[next]);
+      final ok=await SoftImageCache.ready(context,url,cacheWidth:widget.cacheWidth);
+      if(!mounted||!SoftImageCache.canSwapPhoto(decoded:ok,stillVisible:_visible(),revision:rev,currentRevision:_revision))return;
+      // Gapless playback retains the previous frame if memory was evicted.
+      setState(()=>_index=next);
+    }finally{if(mounted&&rev==_revision)_busy=false;}
+  }
   void _start(){
     _timer?.cancel();if(_urls.length<2)return;
-    _timer=Timer.periodic(Duration(seconds:widget.repository.vitrine.rotationSeconds),(_){
-      if(!mounted||ModalRoute.of(context)?.isCurrent==false||!TickerMode.of(context)||MediaQuery.of(context).disableAnimations)return;
-      final box=context.findRenderObject();
-      if(box is! RenderBox||!box.hasSize)return;
-      final p=box.localToGlobal(Offset.zero);final screen=MediaQuery.sizeOf(context);
-      if(p.dy+box.size.height<0||p.dy>screen.height||p.dx+box.size.width<0||p.dx>screen.width)return;
-      final urls=_urls;if(urls.length>1)setState(()=>_index=(_index+1)%urls.length);
-    });
+    _timer=Timer.periodic(Duration(seconds:widget.repository.vitrine.rotationSeconds),(_)=>unawaited(_advance()));
   }
-  @override void dispose(){_timer?.cancel();super.dispose();}
+  @override void dispose(){_revision++;_timer?.cancel();super.dispose();}
   @override Widget build(BuildContext context){
     final list=_urls;if(list.isEmpty)return const Icon(Icons.image_outlined);
     final raw=list[_index.clamp(0,list.length-1).toInt()];
-    return SoftCachedImage.network(widget.repository.api.resolvePublicUrl(raw)??raw,
-      fit:BoxFit.contain,cacheWidth:widget.cacheWidth,
+    return SoftCachedImage.network(_resolve(raw),key:ValueKey(widget.product.id),
+      fit:BoxFit.contain,cacheWidth:widget.cacheWidth,gaplessPlayback:true,
       errorBuilder:(_,__,___)=>const Icon(Icons.image_not_supported_outlined));
   }
 }

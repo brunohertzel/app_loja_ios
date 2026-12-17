@@ -120,6 +120,48 @@ class GeneratedAppConfig {
 $generated = Join-Path $Root 'lib/core/config/generated_app_config.dart'
 New-Item -ItemType Directory -Force -Path (Split-Path $generated) | Out-Null
 Write-SoftUtf8NoBom $generated $dart | Out-Null
+# Firebase public identifiers are fixed per signed build. Never copy another client's configuration.
+$ga=$cfg.google_ads_app
+$gaValues=[ordered]@{appId='';projectId='';apiKey='';senderId='';packageId=''}
+if($null -ne $ga -and (SoftBool $ga.configured $false)){
+    if(([string]$ga.package_id) -cne $packageId -or ([string]$ga.sender_id) -notmatch '^[0-9]{5,25}$' -or
+        ([string]$ga.app_id) -notmatch ('^1:'+([string]$ga.sender_id)+':android:[a-fA-F0-9]{8,64}$') -or
+        ([string]$ga.project_id) -notmatch '^[a-z][a-z0-9-]{3,62}$' -or
+        ([string]$ga.api_key) -notmatch '^AIza[A-Za-z0-9_-]{25,65}$'){
+        throw 'Configuracao Firebase Android invalida ou pertence a outro aplicativo.'
+    }
+    $gaValues.appId=[string]$ga.app_id
+    $gaValues.projectId=[string]$ga.project_id
+    $gaValues.apiKey=[string]$ga.api_key
+    $gaValues.senderId=[string]$ga.sender_id
+    $gaValues.packageId=[string]$ga.package_id
+}
+$gaFile=Join-Path $Root 'lib/core/config/google_ads_config.dart'
+$gaDart=[System.IO.File]::ReadAllText($gaFile,[System.Text.Encoding]::UTF8)
+foreach($pair in $gaValues.GetEnumerator()){
+    $pattern='(?m)(static const '+$pair.Key+" = )'[^']*';"
+    $replacement='static const '+$pair.Key+" = '"+$pair.Value+"';"
+    if($gaDart -notmatch $pattern){throw 'Modelo Firebase Dart invalido.'}
+    $gaDart=[regex]::Replace($gaDart,$pattern,$replacement)
+}
+Write-SoftUtf8NoBom $gaFile $gaDart | Out-Null
+# Analytics reads native google_app_id even before FirebaseOptions is available.
+# Generate the same identity and remove obsolete resources for unconfigured clients.
+$gaRes=Join-Path $Root 'android/app/src/main/res/values/soft_firebase_config.xml'
+if($gaValues.appId){
+    $gaXml=@"
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="google_app_id" translatable="false">$($gaValues.appId)</string>
+  <string name="google_api_key" translatable="false">$($gaValues.apiKey)</string>
+  <string name="gcm_defaultSenderId" translatable="false">$($gaValues.senderId)</string>
+  <string name="project_id" translatable="false">$($gaValues.projectId)</string>
+</resources>
+"@
+    Write-SoftUtf8NoBom $gaRes $gaXml | Out-Null
+} elseif(Test-Path $gaRes){Remove-Item -Force $gaRes}
+
+
 
 # Preserva o canal nativo de notificacoes ao sincronizar o package do cliente.
 & (Join-Path $PSScriptRoot 'write_android_activity.ps1') -Root $Root -PackageId $packageId

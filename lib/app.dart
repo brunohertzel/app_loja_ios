@@ -1,3 +1,6 @@
+import "dart:async";
+import "core/analytics/mobile_google_analytics.dart";
+import "core/config/google_ads_config.dart";
 import 'core/media/soft_image_cache.dart';
 import 'core/analytics/mobile_meta_events.dart';
 import 'core/localization/localized_widgets.dart';
@@ -57,6 +60,7 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
   }
 
   Future<void> _initialize() async {
+    unawaited(MobileGoogleAnalytics.configure(const GoogleAdsAppConfig()));
     if (mounted) {
       setState(() {
         _state = _AppState.loading;
@@ -124,6 +128,7 @@ class _SoftEcommerceAppState extends State<SoftEcommerceApp> {
       // A vitrine sempre abre sem autenticação. A identidade é confirmada
       // somente quando o cliente escolhe entrar ou usa um recurso protegido.
       if (!await _store.rememberMe) await _store.clearSession();
+      unawaited(MobileGoogleAnalytics.configure(bootstrap.googleAdsApp));
       _state = _AppState.store;
     } on ApiException catch (e) {
       _message = e.message;

@@ -1,3 +1,5 @@
+import "dart:async";
+import "../../core/analytics/mobile_google_analytics.dart";
 import '../../core/widgets/keyboard_dismiss.dart';
 import '../../core/localization/localized_widgets.dart';
 import 'package:flutter/material.dart';
@@ -152,6 +154,9 @@ class _RegisterPageState extends State<RegisterPage> {
           legalDocuments: _legalDocuments,
         );
       }
+      unawaited(MobileGoogleAnalytics.track('registration_completed',payload:{
+        'method':widget.isGoogle?'google':'email',
+      }));
       if (!mounted) return;
       if (boolValue(result['approval_required'])) {
         await showDialog<void>(

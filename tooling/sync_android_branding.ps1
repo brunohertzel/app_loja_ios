@@ -269,6 +269,7 @@ if (-not [string]::IsNullOrWhiteSpace($ApiBaseUrl)) {
         splash_url = Get-SoftText $boot.app.splash_url ''
         icon_android_url = Get-SoftText $boot.app.icon_android_url ''
         google_web_client_id = $googleWebClientId
+        google_ads_app = $boot.google_ads_app
         google_pay = [ordered]@{
             enabled = $gpayEnabled
             environment = $gpayEnv
